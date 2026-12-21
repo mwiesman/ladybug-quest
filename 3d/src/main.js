@@ -4,10 +4,14 @@
 // from the original src/data files.
 
 import * as THREE from 'three';
-import { state, MODE, toX, toZ, HALF_W, HALF_D } from './state.js';
+import { state, MODE, toX, toZ, HALF_W, HALF_D, WORLD_SCALE } from './state.js';
 import { buildAllAreas } from './areas3d.js';
-import { buildGirl, buildBoy, NPC_BUILDERS } from './characters.js';
-import { player, initInput, updatePlayer, updateCamera, checkAreaTransition, updateTransition } from './player.js';
+import { NPC_BUILDERS } from './characters.js';
+import { buildHeroine, buildHero, animate, setPose } from './couple.js';
+import { meadowHeight, MEADOW_LIGHT } from './meadow.js';
+import { createDirector } from './director.js';
+import { updateCamera } from './camera.js';
+import { player, initInput, updatePlayer, checkAreaTransition, updateTransition } from './player.js';
 import { checkInteraction, checkNearInteractable, getNPCPosition } from './quest.js';
 import { advanceDialog, acceptTrade, declineTrade, isDialogOpen, showDialog, closeDialog, showProposalPrompt, hideProposalPrompt } from './dialog.js';
 import { initTouch, isTouchDevice, clearTouchTarget } from './touch.js';
@@ -33,7 +37,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa4cbe4);
 scene.fog = new THREE.Fog(0xbcd4de, 26, 62);
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 260);
 camera.position.set(0, 8, 12);
 
 window.addEventListener('resize', () => {
@@ -52,7 +56,11 @@ sun.shadow.camera.right = 20;
 sun.shadow.camera.top = 20;
 sun.shadow.camera.bottom = -20;
 scene.add(sun);
-scene.add(new THREE.HemisphereLight(0xc4d8dc, 0x55704a, 1.0));
+scene.add(sun.target);
+const skyLight = new THREE.HemisphereLight(0xc4d8dc, 0x55704a, 1.0);
+scene.add(skyLight);
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.02;
 
 // Puffy clouds drifting overhead
 const clouds = [];
@@ -110,14 +118,21 @@ const areas = buildAllAreas(state);
 for (const area of Object.values(areas)) scene.add(area.group);
 
 // Player
-const girl = buildGirl();
+const girl = buildHeroine();
 scene.add(girl);
 
 // Boy (meadow) — position tracked from state.boy so he can walk over
 // during the proposal sequence
-const boy = buildBoy();
+const boy = buildHero();
 areas.meadow.group.add(boy);
-boy.position.set(toX(state.boy.x), 0, toZ(state.boy.y));
+setPose(boy, 'sit');
+
+const director = createDirector({ girl, boy, group: areas.meadow.group });
+
+// The redesigned meadow has relief; the other areas are still flat
+function groundAt(x, z) {
+  return state.currentArea === 'meadow' ? meadowHeight(x, z) : 0;
+}
 
 // NPC meshes, parented into their area groups at shared logical positions
 const npcMeshes = {};
@@ -130,43 +145,82 @@ for (const [id, npc] of Object.entries(state.npcs)) {
   npcMeshes[id] = mesh;
 }
 
+const PARK_LIGHT = {
+  background: 0xa4cbe4, fog: [0xbcd4de, 26, 62],
+  sun: { color: 0xffe9c8, intensity: 1.9, dir: [10, 16, 6] },
+  sky: { sky: 0xc4d8dc, ground: 0x55704a, intensity: 1.0 }
+};
+const sunDir = new THREE.Vector3();
+
 function setActiveArea(areaId) {
   for (const [id, area] of Object.entries(areas)) {
     area.group.visible = id === areaId;
   }
+  // Light, haze and sky per area
+  const golden = areaId === 'meadow';
+  const L = golden ? MEADOW_LIGHT : PARK_LIGHT;
+  scene.background.set(L.background);
+  scene.fog.color.set(L.fog[0]); scene.fog.near = L.fog[1]; scene.fog.far = L.fog[2];
+  sun.color.set(L.sun.color); sun.intensity = L.sun.intensity;
+  skyLight.color.set(L.sky.sky); skyLight.groundColor.set(L.sky.ground); skyLight.intensity = L.sky.intensity;
+  sunDir.set(...L.sun.dir);
+  const reach = golden ? 15 : 20;
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
+  sun.shadow.camera.updateProjectionMatrix();
+  for (const c of clouds) c.visible = c.userData.shade.visible = !golden; // the meadow paints its own sky
 }
+
 setActiveArea(state.currentArea);
 
 // --- Proposal sequence (boy stops girl before she first leaves the meadow;
 // port of the sequence in the 8-bit main.js) ------------------------------
 
+let run = null, settle = 0, kneeling = false;
+
 function updateProposal(dt) {
   if (state.proposalPhase < 0 || state.proposalDone) return false;
 
   if (isDialogOpen()) {
-    // Frozen while a dialog line is showing
+    // Frozen while a dialog line is showing — except stepping in for the hug
+    if (state.proposalDialogStep === 5) state.boy.x += (player.x - 8.5 - state.boy.x) * Math.min(1, dt * 2.5);
   } else if (state.proposalDialogStep === 0) {
     showDialog({ dialog: ['Wait!'], isStatic: true, speaker: 'boy' });
     state.proposalDialogStep = 1;
+    player.moving = false;
+    run = { x: state.boy.x, y: state.boy.y, t: 0 };
+    director.proposal('wait');
   } else if (state.proposalDialogStep === 1) {
-    // Boy walks from the oak to the girl (~1s)
+    // He gets up and runs to her, stopping an arm's length short
+    const endX = player.x - 21, endY = player.y;
+    const dist = Math.hypot(endX - run.x, endY - run.y) * WORLD_SCALE;
+    const dur = 0.35 + dist / 6.2;
+    run.t = Math.min(1, run.t + dt / dur);
+    const p = run.t * (2 - run.t * 0.9) / 1.1; // eases off as he arrives
+    state.boy.x = run.x + (endX - run.x) * p;
+    state.boy.y = run.y + (endY - run.y) * p;
     state.proposalPhase += dt * 60;
-    const walkDuration = 60;
-    const boyStartX = 290, boyStartY = 270;
-    const boyEndX = player.x - 30, boyEndY = player.y;
-    const p = Math.min(state.proposalPhase / walkDuration, 1);
-    state.boy.x = boyStartX + (boyEndX - boyStartX) * p;
-    state.boy.y = boyStartY + (boyEndY - boyStartY) * p;
-    if (state.proposalPhase >= walkDuration) {
+    if (run.t >= 1) {
       state.proposalDialogStep = 2;
+      settle = 0.45;
+      director.proposal('love');
     }
+  } else if ((settle -= dt) > 0) {
+    // hold the beat before he speaks / kneels
   } else if (state.proposalDialogStep === 2) {
     showDialog({
       dialog: ['Adielle. I love you more than anything\ncomprehendable in the universe\nProbably even more than Snoopy'],
       isStatic: true, speaker: 'boy'
     });
     state.proposalDialogStep = 3;
+    settle = 0;
   } else if (state.proposalDialogStep === 3) {
+    if (!kneeling) {
+      kneeling = true;
+      settle = 0.9;
+      director.proposal('ask');
+      return true;
+    }
+    kneeling = false;
     showProposalPrompt(false);
     state.proposalDialogStep = 4;
   }
@@ -176,6 +230,8 @@ function updateProposal(dt) {
 function acceptProposal() {
   hideProposalPrompt();
   state.proposalDialogStep = 5;
+  director.proposal('yes');
+  spawnHearts();
   showDialog({
     dialog: ['*gives ring* *hugs* *cries* *the usual*'],
     isStatic: true, speaker: 'boy'
@@ -190,6 +246,7 @@ function finishProposal() {
   state.proposalDone = true;
   state.proposalPhase = -1;
   state.proposalDialogStep = 0;
+  director.proposal('done');
   spawnHearts();
   saveGame();
 }
@@ -214,8 +271,8 @@ function spawnHearts() {
   const cz = (toZ(player.y) + toZ(state.boy.y)) / 2;
   for (let i = 0; i < 9; i++) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-    sprite.scale.setScalar(0.35 + Math.random() * 0.25);
-    sprite.position.set(cx + (Math.random() - 0.5) * 1.6, 1.2 + Math.random() * 0.4, cz + (Math.random() - 0.5) * 1.2);
+    sprite.scale.setScalar(0.16 + Math.random() * 0.14);
+    sprite.position.set(cx + (Math.random() - 0.5) * 1.6, groundAt(cx, cz) + 1.2 + Math.random() * 0.4, cz + (Math.random() - 0.5) * 1.2);
     scene.add(sprite);
     hearts.push({ sprite, vy: 0.5 + Math.random() * 0.4, life: 2.5 + Math.random() });
   }
@@ -238,6 +295,13 @@ function updateHearts(dt) {
 // --- Per-frame world updates -------------------------------------------
 
 let gateOpenT = 0;
+
+function turn(obj, to, k) {
+  let d = (to - obj.rotation.y) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  obj.rotation.y += d * Math.min(1, k);
+}
 
 function updateWorldVisuals(dt) {
   const t = state.elapsed;
@@ -306,9 +370,10 @@ function updateWorldVisuals(dt) {
 
   // Ladybug appears near the oak once you carry the Net
   const ladybug = areas.meadow.refs.ladybug;
-  ladybug.visible = inventory.hasItem('Net') && !state.ladybug.found;
+  ladybug.visible = director.directing ? state.mode === MODE.ENDING : inventory.hasItem('Net') && !state.ladybug.found;
+  if (ladybug.userData.bug) ladybug.userData.bug.visible = !director.directing;
   if (ladybug.visible) {
-    ladybug.position.y = 0.05 + Math.sin(t * 3) * 0.03;
+    ladybug.children[1]?.userData.fly?.(false, t);
   }
 
   // Boathouse lake life: shimmering water, tumbling falls, drifting ducks,
@@ -331,24 +396,35 @@ function updateWorldVisuals(dt) {
   bh.turtleLog.position.y = 0.02 + Math.sin(t * 1.3) * 0.03;
   bh.turtleLog.rotation.z = Math.sin(t * 1.1) * 0.03;
 
-  // Player mesh
-  girl.position.set(toX(player.x), 0, toZ(player.y));
-  girl.rotation.y = player.facing;
-  girl.position.y = player.moving ? Math.abs(Math.sin(t * 10)) * 0.06 : 0;
+  // The couple. The director places them during cutscenes; otherwise they
+  // follow their logical positions.
+  const posing = state.proposalPhase >= 0 && !state.proposalDone;
+  const gCue = director.actor('girl'), bCue = director.actor('boy');
+  const gx = gCue?.x ?? toX(player.x), gz = gCue?.z ?? toZ(player.y);
+  const bx = bCue?.x ?? toX(state.boy.x), bz = bCue?.z ?? toZ(state.boy.y);
+  const boySpeed = bCue ? 0 : Math.hypot(bx - boy.position.x, bz - boy.position.z) / Math.max(dt, 1e-3);
+  girl.position.set(gx, groundAt(gx, gz) + (gCue?.y ?? 0), gz);
+  boy.position.set(bx, groundAt(bx, bz) + (bCue?.y ?? 0), bz);
 
-  // Boy mesh follows his logical position (walks over during the proposal)
-  boy.position.x = toX(state.boy.x);
-  boy.position.z = toZ(state.boy.y);
-  if (state.proposalPhase >= 0 || state.proposalDone) {
-    boy.rotation.y = Math.atan2(girl.position.x - boy.position.x, girl.position.z - boy.position.z);
-    if (state.proposalDialogStep === 1) {
-      boy.position.y = Math.abs(Math.sin(t * 10)) * 0.06; // walking bob
-    }
+  let girlTurn = player.facing, boyTurn = 0.35;
+  if (posing) girlTurn = Math.atan2(bx - gx, bz - gz);
+  const near = Math.hypot(gx - bx, gz - bz) < 5;
+  if (posing || (state.proposalDone && near)) boyTurn = Math.atan2(gx - bx, gz - bz);
+  if (state.currentDialog?.speaker === 'boy' && !gCue) {
+    girlTurn = Math.atan2(bx - gx, bz - gz);
+    boyTurn = Math.atan2(gx - bx, gz - bz);
   }
-  // During the proposal, the girl turns to face him
-  if (state.proposalPhase >= 0 && !state.proposalDone && state.proposalDialogStep >= 2) {
-    girl.rotation.y = Math.atan2(boy.position.x - girl.position.x, boy.position.z - girl.position.z);
-  }
+  turn(girl, gCue ? gCue.turn : girlTurn, gCue ? 1 : dt * 14);
+  turn(boy, bCue ? bCue.turn : boyTurn, bCue ? 1 : dt * 10);
+
+  animate(girl, dt, player.moving && !posing && !gCue ? player.speed * WORLD_SCALE * 0.62 : 0);
+  if (state.currentArea === 'meadow') animate(boy, dt, posing && boySpeed < 30 ? boySpeed : 0);
+  girl.userData.rig.ring.visible = state.proposalDone || state.proposalDialogStep === 5;
+
+  // Sun and its shadow window travel with the action
+  sun.target.position.set(state.currentArea === 'meadow' ? gx : 0, 0, state.currentArea === 'meadow' ? gz - 4 : 0);
+  sun.position.copy(sun.target.position).addScaledVector(sunDir, state.currentArea === 'meadow' ? 2 : 1);
+  if (state.currentArea === 'meadow') areas.meadow.refs.update(t, dt, gx, gz);
 
   // NPCs turn to face the player when close (little life without animation
   // rigs) — except the bird (flight heading) and the coffee shack (a building)
@@ -370,7 +446,9 @@ let cutscene = { script: INTRO_CUTSCENE, index: -1 };
 
 function startCutscene(script, onDone) {
   cutscene = { script, index: -1, onDone };
-  showCutsceneOverlay(true);
+  setActiveArea(state.currentArea);
+  director.begin(script === INTRO_CUTSCENE ? 'intro' : 'ending');
+  showCutsceneOverlay(true, true);
   advanceCutscene();
 }
 
@@ -379,11 +457,16 @@ function advanceCutscene() {
   if (cutscene.index >= cutscene.script.length) {
     showCutsceneOverlay(false);
     setCutsceneText('', false);
+    if (cutscene.script === INTRO_CUTSCENE) {
+      director.end();
+      setPose(boy, 'sit');
+    }
     cutscene.onDone?.();
     return;
   }
   setCutsceneText('', false);
   const beat = cutscene.script[cutscene.index];
+  director.beat(cutscene.index);
   setTimeout(() => setCutsceneText(beat.text, true), 60);
 }
 
@@ -391,7 +474,7 @@ function showCredits() {
   state.mode = MODE.CREDITS;
   state.ladybug.found = true;
   deleteSave(); // the story is over: "play again" starts from the beginning
-  showCutsceneOverlay(true);
+  showCutsceneOverlay(true, true, true);
   setCutsceneText(
     'The Ladybug Quest 3D\n\nA story of infinite beginnings,\nnow with one more dimension.\n\n— Press SPACE to play again —',
     true
@@ -508,6 +591,7 @@ document.getElementById('saveContinueBtn').addEventListener('click', (e) => {
   if (!showingSavePrompt) return;
   resumeAudioOnInteraction();
   applySaveData(loadSaveData());
+  setPose(boy, state.boy.x === 290 && state.boy.y === 270 ? 'sit' : 'stand');
   updateInventoryDisplay();
   setActiveArea(state.currentArea);
   showingSavePrompt = false;
@@ -543,7 +627,14 @@ if (hasSave()) {
 }
 
 // Dev/debug hook (also handy in the browser console)
-window.__LBQ3D = { state, player, setActiveArea };
+window.__LBQ3D = {
+  state, player, setActiveArea, director, renderer,
+  // logical position -> screen pixels (used by the touch tests)
+  project(x, y) {
+    const v = new THREE.Vector3(toX(x), groundAt(toX(x), toZ(y)) + 0.3, toZ(y)).project(camera);
+    return { x: (v.x + 1) / 2 * window.innerWidth, y: (1 - v.y) / 2 * window.innerHeight };
+  }
+};
 
 const clock = new THREE.Clock();
 
@@ -558,6 +649,7 @@ function loop() {
       // Boy returns to his resting spot by the oak
       state.boy.x = 290;
       state.boy.y = 270;
+      setPose(boy, 'sit');
     }
   });
 
@@ -584,7 +676,22 @@ function loop() {
 
   updateHearts(dt);
   updateWorldVisuals(dt);
-  updateCamera(camera, dt);
+  // Pull in close for a chat in the meadow
+  if (state.currentArea === 'meadow' && !director.directing && state.proposalPhase < 0) {
+    if (state.currentDialog?.speaker === 'boy') director.talk(boy.position.x, boy.position.z);
+    else director.endTalk();
+  }
+  director.update(dt);
+  document.body.classList.toggle('in-scene', !!director.shot);
+  if (state.proposalDialogStep === 1 && !isDialogOpen() && state.proposalPhase > 0) {
+    // track him as he runs up
+    const g = girl.position, b = boy.position;
+    director.follow({
+      pos: new THREE.Vector3(g.x + 1.1, g.y + 1.55, g.z + 2.2),
+      look: new THREE.Vector3(b.x + (g.x - b.x) * 0.25, b.y + 0.9, b.z), fov: 42, ease: 5
+    });
+  }
+  updateCamera(camera, dt, state.currentArea, groundAt(toX(player.x), toZ(player.y)), director.shot);
   renderer.render(scene, camera);
 }
 

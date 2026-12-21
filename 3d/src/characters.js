@@ -1,8 +1,7 @@
 // Low-poly character mesh builders (primitives only, no external assets).
 // Colors, outfits, and face coverings match each character's 8-bit sprite
 // (src/rendering/sprites.js) — the story takes place during covid, so the
-// humans all wear masks: the girl's crimson with white dots, the boy's
-// tie-dye, the fisherman's gray, exactly like their sprites.
+// humans all wear masks. The girl and boy have their own rig in couple.js.
 
 import * as THREE from 'three';
 
@@ -25,33 +24,6 @@ function addEyes(head, { y = 0.05, spread = 0.075, size = 0.032, forward = 0.17 
     eye.position.set(side * spread, y, forward);
     head.add(eye);
   }
-}
-
-// Swirly tie-dye canvas texture for the boy's bandana
-function tieDyeTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const x = c.getContext('2d');
-  const colors = ['#7b68ee', '#ff1493', '#4169e1', '#e6d8ff', '#9370db', '#ff69b4'];
-  x.fillStyle = colors[0];
-  x.fillRect(0, 0, 64, 64);
-  for (let ring = 0; ring < 11; ring++) {
-    const r = 46 - ring * 4;
-    x.fillStyle = colors[ring % colors.length];
-    x.beginPath();
-    for (let a = 0; a <= Math.PI * 2 + 0.15; a += 0.25) {
-      const wob = r + Math.sin(a * 3 + ring * 1.7) * 4;
-      const px = 30 + Math.cos(a) * wob;
-      const py = 34 + Math.sin(a) * wob;
-      if (a === 0) x.moveTo(px, py);
-      else x.lineTo(px, py);
-    }
-    x.closePath();
-    x.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 // Face covering that hugs the head: a spherical shell over the lower face
@@ -122,25 +94,6 @@ function addMask(head, color, { dots = null, kerchief = false, knot = false,
     head.add(point);
   }
   return mask;
-}
-
-// Red-and-cream gingham (picnic check) canvas texture for the girl's dress
-function ginghamTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const x = c.getContext('2d');
-  x.fillStyle = '#f6f1e7';
-  x.fillRect(0, 0, 64, 64);
-  x.fillStyle = 'rgba(204, 34, 34, 0.55)';
-  for (let i = 0; i < 64; i += 16) {
-    x.fillRect(i, 0, 8, 64);
-    x.fillRect(0, i, 64, 8);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(4, 3);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 // --- Shared humanoid rig ------------------------------------------------
@@ -224,56 +177,6 @@ function buildHumanoid({ skin = 0xffd1a3, torso = 0x4477cc, sleeves = null,
 
   g.scale.setScalar(scale);
   g.userData.parts = parts;
-  return g;
-}
-
-// --- The couple ----------------------------------------------------------
-
-export function buildGirl() {
-  // Red gingham picnic dress with cream sleeves, brown hair, blue
-  // leggings, and her sprite's crimson mask with white dots
-  const g = buildHumanoid({
-    torsoMap: ginghamTexture(), sleeves: 0xf6f1e7, hair: 0x8b4513,
-    dress: true, shoes: 0x654321
-  });
-  const { head } = g.userData.parts;
-
-  const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.345, 0.09, 8), mat(0xcc2222));
-  hem.position.y = 0.18;
-  g.add(hem);
-
-  // Blue leggings peeking under the dress
-  for (const side of [-1, 1]) {
-    const legging = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.14, 6), mat(0x4169e1));
-    legging.position.set(side * 0.1, 0.12, 0.02);
-    g.add(legging);
-  }
-
-  // Pigtails
-  for (const side of [-1, 1]) {
-    const a = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 6), mat(0x8b4513));
-    a.position.set(side * 0.21, -0.05, -0.04);
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), mat(0x8b4513));
-    b.position.set(side * 0.24, -0.16, -0.05);
-    head.add(a, b);
-  }
-
-  // Her sprite's mask: crimson with white dots
-  // (dots are pale pink, not white: pure white on dark red reads as teeth)
-  addMask(head, 0xe23350, { dots: 0xffc2c8 });
-  return g;
-}
-
-export function buildBoy() {
-  // drawBoy palette: steel-blue shirt, lighter sleeves, dark hair,
-  // navy pants, tie-dye bandana
-  const g = buildHumanoid({
-    torso: 0x4682b4, sleeves: 0x5a9bd4, legs: 0x2c5aa0, shoes: 0x1a1a1a, hair: 0x2c2c2c
-  });
-  const { head } = g.userData.parts;
-
-  // Tie-dye bandana with real swirls, tied at the back of the head
-  addMask(head, 0xffffff, { map: tieDyeTexture(), knot: true });
   return g;
 }
 

@@ -5,7 +5,8 @@
 
 import * as THREE from 'three';
 import { toX, toZ, HALF_W, HALF_D, WORLD_SCALE } from './state.js';
-import { buildLadybug } from './characters.js';
+import { buildMeadow as buildMeadowScene, meadowHeight } from './meadow.js';
+import { buildBug } from './couple.js';
 import { AREA_DATA } from '../../src/data/areas.js';
 
 function mat(color) {
@@ -235,52 +236,27 @@ function fenceSegment(x1, y1, x2, y2) {
 // ---------------------------------------------------------------- areas
 
 function buildMeadow(state) {
-  const group = new THREE.Group();
-  group.add(ground(0x679a55));
-
-  // The big old oak tree — heart of the story
-  group.add(tree(295, 150, 'oak', 1.8));
-
-  // Ladybug on a leaf near the oak (visible once you have the Net; toggled in main)
-  const ladybug = buildLadybug();
-  ladybug.position.set(toX(state.ladybug.x), 0, toZ(state.ladybug.y));
+  const area = buildMeadowScene();
+  // The ladybug on her leaf near the oak (visible once you have the Net)
+  const x = toX(state.ladybug.x), z = toZ(state.ladybug.y);
+  const ladybug = new THREE.Group();
+  const leafMat = new THREE.MeshLambertMaterial({ color: 0x6fae3c, side: THREE.DoubleSide });
+  for (const [ry, s] of [[0, 1], [2.2, 0.8], [4.1, 0.75]]) {
+    const leaf = new THREE.Mesh(new THREE.CircleGeometry(0.2, 7).scale(0.55, 1, 1).translate(0, 0.14, 0).rotateX(Math.PI / 2 - 0.12), leafMat);
+    leaf.position.y = 0.17; leaf.rotation.y = ry; leaf.scale.setScalar(s);
+    leaf.castShadow = true;
+    ladybug.add(leaf);
+  }
+  const bug = buildBug();
+  bug.position.set(0, 0.2, 0.08);
+  bug.scale.setScalar(1.5); // findable from the game camera
+  ladybug.add(bug);
+  ladybug.userData.bug = bug;
+  ladybug.position.set(x, meadowHeight(x, z), z);
   ladybug.visible = false;
-  group.add(ladybug);
-
-  // Scattered flowers, thick like early summer
-  const colors = [0xffe066, 0xff7799, 0xffffff, 0xcc88ff];
-  for (let i = 0; i < 34; i++) {
-    group.add(flower(60 + ((i * 97) % 520), 80 + ((i * 173) % 360), colors[i % colors.length]));
-  }
-
-  // Rolling edges, brush, and stone
-  group.add(mound(585, 75, 45, 0.6), mound(58, 62, 38, 0.5));
-  group.add(bush(500, 105), bush(92, 330), bush(510, 430));
-  group.add(rock(450, 420, 0.8, 1.7));
-  group.add(tree(170, 62, 'round', 0.9), tree(612, 440, 'pine', 1.0));
-
-  // Faithful-to-real-life engagement horse poop (easter egg)
-  const poop = new THREE.Group();
-  for (const [dx, dz, s] of [[0, 0, 0.09], [0.1, 0.05, 0.07], [-0.08, 0.06, 0.06]]) {
-    const blob = new THREE.Mesh(new THREE.SphereGeometry(s, 7, 5), mat(0x5a4020));
-    blob.position.set(dx, s * 0.7, dz);
-    poop.add(blob);
-  }
-  poop.position.set(toX(69), 0, toZ(451));
-  group.add(poop);
-
-  group.add(tree(80, 120, 'round', 1.1), tree(560, 380, 'round', 1.0));
-  addExitPads(group, 'meadow');
-
-  return {
-    group,
-    obstacles: [
-      { x: 295, y: 150, r: 28 }, { x: 80, y: 120, r: 18 }, { x: 560, y: 380, r: 18 },
-      { x: 585, y: 75, r: 38 }, { x: 58, y: 62, r: 32 },
-      { x: 170, y: 62, r: 16 }, { x: 612, y: 440, r: 16 }, { x: 450, y: 420, r: 9 }
-    ],
-    refs: { ladybug }
-  };
+  area.group.add(ladybug);
+  area.refs.ladybug = ladybug;
+  return area;
 }
 
 function buildPark(state) {

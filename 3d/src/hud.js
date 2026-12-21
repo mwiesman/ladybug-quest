@@ -46,8 +46,12 @@ export function setFade(alpha) {
   fadeEl.style.opacity = String(alpha);
 }
 
-export function showCutsceneOverlay(visible) {
+// scenic: caption over the live 3D scene instead of a black card
+export function showCutsceneOverlay(visible, scenic = false, credits = false) {
   cutsceneEl.classList.toggle('active', visible);
+  cutsceneEl.classList.toggle('scenic', scenic);
+  cutsceneEl.classList.toggle('credits', credits);
+  document.body.classList.toggle('in-cutscene', visible && scenic);
 }
 
 export function setCutsceneText(text, visible = true) {

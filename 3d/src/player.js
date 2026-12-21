@@ -3,7 +3,7 @@
 // shared area-exit rules (src/game/world.js) and NPC interaction ranges
 // carry over unchanged; it's projected to 3D through toX/toZ each frame.
 
-import { state, MODE, toX, toZ } from './state.js';
+import { state, MODE } from './state.js';
 import { setFade, showAreaLabel } from './hud.js';
 import { touchTarget, clearTouchTarget } from './touch.js';
 import { playSFX, playMusic } from '../../src/systems/audio.js';
@@ -44,6 +44,11 @@ export function isBlocked(area, x, y, obstacles) {
     if (state.gateUnlocked && inCorner && y > 200 && y < 215 && !(x > 388 && x < 442)) return true;
     // Logs block the north band until cleared
     if (!state.logsCleared && y < 65 && x > 240 && x < 360) return true;
+  }
+
+  if (area === 'meadow') {
+    // Fence down the east side, open where the path leaves
+    if (x > 610 && (y < 165 || y > 345)) return true;
   }
 
   if (area === 'boathouse') {
@@ -184,17 +189,4 @@ export function checkAreaTransition() {
   else if (currentArea === 'gate_area' && player.x < margin) startTransition('boathouse');
   else if (currentArea === 'gate_area' && logsCleared && player.y < margin) startTransition('woods');
   else if (currentArea === 'woods' && player.y > 480 - margin) startTransition('gate_area');
-}
-
-// --- Camera ------------------------------------------------------------
-
-export function updateCamera(camera, dt) {
-  const px = toX(player.x);
-  const pz = toZ(player.y);
-  const targetPos = { x: px, y: 7.5, z: pz + 8.5 };
-  const k = Math.min(1, dt * 4);
-  camera.position.x += (targetPos.x - camera.position.x) * k;
-  camera.position.y += (targetPos.y - camera.position.y) * k;
-  camera.position.z += (targetPos.z - camera.position.z) * k;
-  camera.lookAt(px, 0.8, pz);
 }

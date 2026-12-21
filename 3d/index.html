@@ -95,6 +95,24 @@
     #cutsceneText.visible { opacity: 1; }
     #cutsceneHint { position: absolute; bottom: 30px; font-size: 13px; color: rgba(255,255,255,0.4); }
     #cutscene .ladybug-dot { font-size: 44px; margin-bottom: 26px; }
+    /* Staged cutscenes: letterboxed live scene with the line as a caption */
+    #cutscene.scenic { background: none; justify-content: flex-end; }
+    #cutscene.scenic::before, #cutscene.scenic::after {
+      content: ''; position: absolute; left: 0; right: 0; background: #0d0a08;
+    }
+    #cutscene.scenic::before { top: 0; height: 8vh; }
+    #cutscene.scenic::after { bottom: 0; height: 22vh; }
+    #cutscene.scenic .ladybug-dot { display: none; }
+    #cutscene.scenic #cutsceneText {
+      position: relative; z-index: 1; height: 22vh; padding-bottom: 20px;
+      display: flex; align-items: center; font-size: clamp(16px, 2.3vw, 24px); color: #fbeed6;
+    }
+    #cutscene.scenic #cutsceneHint { z-index: 1; bottom: 12px; }
+    #cutscene.scenic.credits { background: rgba(13, 10, 8, 0.55); justify-content: center; }
+    #cutscene.scenic.credits #cutsceneText { height: auto; }
+    #inventory { transition: opacity 0.3s; }
+    body.in-scene #inventory, body.in-scene #controlsHint, body.in-scene #areaLabel { opacity: 0; }
+    body.in-cutscene #inventory, body.in-cutscene #controlsHint, body.in-cutscene #areaLabel { opacity: 0; }
     #savePrompt { display: none; margin-top: 30px; gap: 14px; }
     #savePrompt.active { display: flex; }
     #savePrompt button {

@@ -118,7 +118,9 @@ export function initTouch(camera, canvas, onAction) {
         // clears the target; on edges with no exit the player just stops
         // against the bounds clamp.
         const x = pos.x < 8 ? -60 : pos.x > 632 ? 700 : pos.x;
-        const y = pos.y < 8 ? -60 : pos.y > 472 ? 540 : pos.y;
+        let y = pos.y < 8 ? -60 : pos.y > 472 ? 540 : pos.y;
+        // taps past the meadow fence head for the opening in it
+        if (state.currentArea === 'meadow' && x > 632) y = Math.max(190, Math.min(320, y));
         touchTarget = { x, y, interact: false };
       }
     } else if (state.mode !== MODE.PLAYING || state.currentDialog) {

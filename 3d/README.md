@@ -78,6 +78,10 @@ the ring, floating hearts, and every NPC congratulating you once afterward.
     dialog.js         dialog phase machine (port of systems/dialog.js)
     touch.js          tap-to-move / tap-to-interact (ground-plane raycast)
     areas3d.js        procedural low-poly builders for the six areas
+    meadow.js         the redesigned meadow: ground, grass, oak, treeline, skyline, light
+    couple.js         skinned girl + boy: skeleton, painted faces, masks, poses, walk cycle
+    director.js       stages the intro, proposal and ending in the meadow
+    camera.js         per-area follow camera + directed shots
     characters.js     primitive-based character meshes (no external assets)
     lineup.js         cast viewer (/3d/lineup.html) — turntable of all models
     portrait.js       hand-drawn 2D dialog portraits (review at /3d/portraits.html)
@@ -96,6 +100,17 @@ out of the service window. To iterate on the models, open
 **`/3d/lineup.html`** — a slow-turntable lineup of the whole cast
 (add `?focus=Name` for a close-up of one model).
 
+## Meadow redesign (experiment)
+
+The meadow and the two leads use a new look: chunky nearest-filtered pixel
+textures, late-afternoon light, wind-blown grass, and jointed characters. The
+intro, proposal and ending play out in the scene instead of on a black card.
+The other five areas and their NPCs still use the original style.
+
+- `/3d/studio.html?pose=kneel&turn=0.9&zoom=4` (dev server only) views the pair
+  in any pose from `P` in `couple.js`; add `&walk=3.4` or `&mood=happy`
+- `/3d/?grass=5000` overrides the grass count (17000 on desktop, 7000 on touch)
+
 ## Audio & saves
 
 - **Audio** reuses the 8-bit game's `src/systems/audio.js` directly — the same
@@ -109,7 +124,7 @@ out of the service window. To iterate on the models, open
 
 ## Not (yet) in the 3D version
 
-- Character animation rigs (characters bob, flap, and wag procedurally)
+- Animation rigs for the NPCs (they bob, flap, and wag; the girl and boy have real walk cycles)
 
 ## Standalone desktop app?
 

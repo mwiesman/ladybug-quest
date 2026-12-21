@@ -2,7 +2,8 @@
 // iteration. Serve at /3d/lineup.html. Not part of the game.
 
 import * as THREE from 'three';
-import { buildGirl, buildBoy, buildLadybug, NPC_BUILDERS } from './characters.js';
+import { buildLadybug, NPC_BUILDERS } from './characters.js';
+import { buildHeroine as buildGirl, buildHero as buildBoy } from './couple.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
