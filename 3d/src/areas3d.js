@@ -257,7 +257,7 @@ function buildMeadow(state) {
   group.add(mound(585, 75, 45, 0.6), mound(58, 62, 38, 0.5));
   group.add(bush(500, 105), bush(92, 330), bush(510, 430));
   group.add(rock(450, 420, 0.8, 1.7));
-  group.add(tree(170, 62, 'round', 0.9), tree(618, 315, 'pine', 1.0));
+  group.add(tree(170, 62, 'round', 0.9), tree(612, 440, 'pine', 1.0));
 
   // Faithful-to-real-life engagement horse poop (easter egg)
   const poop = new THREE.Group();
@@ -277,7 +277,7 @@ function buildMeadow(state) {
     obstacles: [
       { x: 295, y: 150, r: 28 }, { x: 80, y: 120, r: 18 }, { x: 560, y: 380, r: 18 },
       { x: 585, y: 75, r: 38 }, { x: 58, y: 62, r: 32 },
-      { x: 170, y: 62, r: 16 }, { x: 618, y: 315, r: 16 }, { x: 450, y: 420, r: 9 }
+      { x: 170, y: 62, r: 16 }, { x: 612, y: 440, r: 16 }, { x: 450, y: 420, r: 9 }
     ],
     refs: { ladybug }
   };
@@ -573,13 +573,14 @@ function buildBoathouse() {
   house.add(terrace, body, cornice, roof, roofTop);
   // Three arched openings along the front
   for (let i = -1; i <= 1; i++) {
-    const archBox = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.1), mat(0x3a4a52));
-    archBox.position.set(i * 1.7, 0.75, 1.28);
-    const archTop = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.45, 0.1, 12, 1, false, 0, Math.PI),
-      mat(0x3a4a52));
-    archTop.rotation.set(Math.PI / 2, 0, Math.PI / 2);
-    archTop.position.set(i * 1.7, 1.3, 1.28);
+    const opening = new THREE.Shape();
+    opening.moveTo(-0.45, 0);
+    opening.lineTo(-0.45, 1.05);
+    opening.absarc(0, 1.05, 0.45, Math.PI, 0, true);
+    opening.lineTo(0.45, 0);
+    opening.closePath();
+    const arch = new THREE.Mesh(new THREE.ShapeGeometry(opening, 10), mat(0x3a4a52));
+    arch.position.set(i * 1.7, 0.19, 1.31); // flush on the facade
     // White column between arches
     if (i < 1) {
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 1.9, 8), mat(0xfaf8f2));
@@ -587,7 +588,7 @@ function buildBoathouse() {
       col.castShadow = true;
       house.add(col);
     }
-    house.add(archBox, archTop);
+    house.add(arch);
   }
   house.position.set(toX(540), 0, toZ(212));
   group.add(house);

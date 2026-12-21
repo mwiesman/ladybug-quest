@@ -4,7 +4,7 @@
 // from the original src/data files.
 
 import * as THREE from 'three';
-import { state, MODE, toX, toZ } from './state.js';
+import { state, MODE, toX, toZ, HALF_W, HALF_D } from './state.js';
 import { buildAllAreas } from './areas3d.js';
 import { buildGirl, buildBoy, NPC_BUILDERS } from './characters.js';
 import { player, initInput, updatePlayer, updateCamera, checkAreaTransition, updateTransition } from './player.js';
@@ -58,6 +58,27 @@ scene.add(new THREE.HemisphereLight(0xc4d8dc, 0x55704a, 1.0));
 const clouds = [];
 {
   const cloudMat = new THREE.MeshLambertMaterial({ color: 0xf7f9fa });
+  // Soft-edged shade patches instead of real shadow maps, which gave the
+  // clouds hard black outlines on the grass. Clipped to the play area.
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const soft = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  soft.addColorStop(0, 'rgba(20, 40, 50, 0.2)');
+  soft.addColorStop(0.5, 'rgba(20, 40, 50, 0.12)');
+  soft.addColorStop(1, 'rgba(20, 40, 50, 0)');
+  ctx.fillStyle = soft;
+  ctx.fillRect(0, 0, 128, 128);
+  renderer.localClippingEnabled = true;
+  const cloudShadeMat = new THREE.MeshBasicMaterial({
+    map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false,
+    clippingPlanes: [
+      new THREE.Plane(new THREE.Vector3(1, 0, 0), HALF_W),
+      new THREE.Plane(new THREE.Vector3(-1, 0, 0), HALF_W),
+      new THREE.Plane(new THREE.Vector3(0, 0, 1), HALF_D),
+      new THREE.Plane(new THREE.Vector3(0, 0, -1), HALF_D)
+    ]
+  });
   let seed = 13;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 7; i++) {
@@ -67,13 +88,19 @@ const clouds = [];
       const puff = new THREE.Mesh(new THREE.SphereGeometry(1.2 + rand() * 1.4, 8, 6), cloudMat);
       puff.position.set(p * 1.6 - puffs * 0.8 + rand(), rand() * 0.5, (rand() - 0.5) * 1.5);
       puff.scale.y = 0.55;
-      puff.castShadow = true; // soft cloud shadows drifting over the grass
       cloud.add(puff);
     }
     cloud.position.set(-30 + rand() * 60, 11 + rand() * 5, -28 + rand() * 34);
     cloud.userData.speed = 0.12 + rand() * 0.18;
     scene.add(cloud);
     clouds.push(cloud);
+
+    const shade = new THREE.Mesh(new THREE.PlaneGeometry(13, 8), cloudShadeMat);
+    shade.rotation.x = -Math.PI / 2;
+    shade.position.set(0, 0.04, -9 + (i * 18) / 6);
+    shade.renderOrder = 1;
+    scene.add(shade);
+    cloud.userData.shade = shade;
   }
 }
 
@@ -219,6 +246,7 @@ function updateWorldVisuals(dt) {
   for (const cloud of clouds) {
     cloud.position.x += cloud.userData.speed * dt;
     if (cloud.position.x > 34) cloud.position.x = -34;
+    cloud.userData.shade.position.x = cloud.position.x;
   }
 
   // Bird: flies a sine path until talked to, wings flap
@@ -362,7 +390,7 @@ function advanceCutscene() {
 function showCredits() {
   state.mode = MODE.CREDITS;
   state.ladybug.found = true;
-  saveGame();
+  deleteSave(); // the story is over: "play again" starts from the beginning
   showCutsceneOverlay(true);
   setCutsceneText(
     'The Ladybug Quest 3D\n\nA story of infinite beginnings,\nnow with one more dimension.\n\n— Press SPACE to play again —',

@@ -28,7 +28,7 @@ export function isKeyDown(code) { return !!keys[code]; }
 
 // Static circle obstacles come from the area builders; dynamic blockers
 // (gate fence, logs, water) are checked here against world flags.
-function isBlocked(area, x, y, obstacles) {
+export function isBlocked(area, x, y, obstacles) {
   for (const o of obstacles) {
     const dx = x - o.x, dy = y - o.y;
     if (dx * dx + dy * dy < o.r * o.r) return true;

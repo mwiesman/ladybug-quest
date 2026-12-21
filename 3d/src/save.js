@@ -50,6 +50,7 @@ export function loadSaveData() {
     if (!raw) return null;
     const data = JSON.parse(raw);
     if (data.version !== SAVE_VERSION) return null;
+    if (data.ladybugFound) return null; // finished game (older builds saved these)
     return data;
   } catch (e) {
     return null;

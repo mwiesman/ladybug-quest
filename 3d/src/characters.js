@@ -64,8 +64,8 @@ function addMask(head, color, { dots = null, kerchief = false, knot = false,
   // down to the chin — eyes, forehead, and the sides of the face all show
   const mask = new THREE.Mesh(
     new THREE.SphereGeometry(0.212, 18, 10,
-      Math.PI / 2 - 0.58, 1.16, // front of the face only
-      lower ? 1.7 : 1.58, lower ? 0.58 : 0.66),
+      Math.PI / 2 - 0.85, 1.7, // across the cheeks, short of the ears
+      lower ? 1.66 : 1.52, lower ? 0.72 : 0.86),
     new THREE.MeshLambertMaterial({ color, map, side: THREE.DoubleSide }));
   head.add(mask);
 
@@ -94,12 +94,14 @@ function addMask(head, color, { dots = null, kerchief = false, knot = false,
 
   // Polka dots sitting on the shell (the girl's ladybug-style mask)
   if (dots) {
-    const dotGeo = new THREE.SphereGeometry(0.011, 5, 4);
+    // Few, staggered and off the top edge: rows of white dots on red read
+    // as teeth from game distance
+    const dotGeo = new THREE.SphereGeometry(0.014, 6, 5);
     const pos = new THREE.Vector3();
     for (const [polar, azimuths] of [
-      [1.7, [-0.38, -0.13, 0.13, 0.38]],
-      [1.88, [-0.25, 0, 0.25]],
-      [2.06, [-0.3, -0.1, 0.1, 0.3]]
+      [1.72, [-0.6, 0.25]],
+      [1.92, [-0.15, 0.62]],
+      [2.12, [-0.5, 0.3]]
     ]) {
       for (const az of azimuths) {
         const dot = new THREE.Mesh(dotGeo, mat(dots));
@@ -257,7 +259,8 @@ export function buildGirl() {
   }
 
   // Her sprite's mask: crimson with white dots
-  addMask(head, 0xdc143c, { dots: 0xffffff });
+  // (dots are pale pink, not white: pure white on dark red reads as teeth)
+  addMask(head, 0xe23350, { dots: 0xffc2c8 });
   return g;
 }
 
@@ -574,24 +577,24 @@ export function buildCoffeeCart() {
 
   // Walls: back, sides, and a front counter wall with a window opening
   // above. Kiosk proportions: wide and squat, not a monolith.
-  const back = shadow(new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.5, 0.06), mat(wood)));
-  back.position.set(0, 0.75, -0.45);
-  const sideL = shadow(new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.5, 0.9), mat(woodDark)));
-  sideL.position.set(-0.77, 0.75, 0);
+  const back = shadow(new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.0, 0.06), mat(wood)));
+  back.position.set(0, 1.0, -0.45);
+  const sideL = shadow(new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.0, 0.9), mat(woodDark)));
+  sideL.position.set(-0.77, 1.0, 0);
   const sideR = sideL.clone();
   sideR.position.x = 0.77;
   const front = shadow(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.85, 0.06), mat(wood)));
   front.position.set(0, 0.425, 0.45);
   // Header above the window
   const header = shadow(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.22, 0.06), mat(wood)));
-  header.position.set(0, 1.39, 0.45);
+  header.position.set(0, 1.89, 0.45);
   g.add(back, sideL, sideR, front, header);
 
   // Dark back panel behind the barista (so the window reads as a dim
   // interior without swallowing him)
-  const interior = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.4, 0.03),
-    new THREE.MeshBasicMaterial({ color: 0x241408 }));
-  interior.position.set(0, 0.72, -0.35);
+  const interior = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.9, 0.03),
+    new THREE.MeshBasicMaterial({ color: 0x6e4a2a }));
+  interior.position.set(0, 0.97, -0.35);
   g.add(interior);
 
   // Service counter at the window sill
@@ -600,16 +603,17 @@ export function buildCoffeeCart() {
   g.add(counter);
 
   // Sloped roof with a slight overhang
-  const roof = shadow(new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.07, 1.25), mat(woodDark)));
-  roof.position.set(0, 1.56, -0.02);
+  const roof = shadow(new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.07, 1.15), mat(woodDark)));
+  roof.position.set(0, 2.06, -0.12);
   roof.rotation.x = -0.1;
   g.add(roof);
 
-  // Striped awning over the window
+  // Striped awning — short and high, because the game camera looks down
+  // from ~40 degrees and anything deeper hides the barista
   for (let i = 0; i < 6; i++) {
-    const stripe = shadow(new THREE.Mesh(new THREE.BoxGeometry(0.267, 0.04, 0.5),
+    const stripe = shadow(new THREE.Mesh(new THREE.BoxGeometry(0.267, 0.04, 0.34),
       mat(i % 2 ? 0xf5f0e6 : 0xcc4444)));
-    stripe.position.set(-0.667 + i * 0.267, 1.3, 0.7);
+    stripe.position.set(-0.667 + i * 0.267, 1.86, 0.62);
     stripe.rotation.x = 0.5;
     g.add(stripe);
   }
@@ -629,11 +633,11 @@ export function buildCoffeeCart() {
   const sign = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.2, 0.04),
     [mat(0x5a3a1a), mat(0x5a3a1a), mat(0x5a3a1a), mat(0x5a3a1a),
      new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(signCanvas) }), mat(0x5a3a1a)]);
-  sign.position.set(0, 1.78, 0.3);
+  sign.position.set(0, 2.28, 0.3);
   g.add(sign);
   for (const side of [-1, 1]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 5), mat(woodDark));
-    post.position.set(side * 0.35, 1.63, 0.3);
+    post.position.set(side * 0.35, 2.13, 0.3);
     g.add(post);
   }
 
@@ -652,26 +656,39 @@ export function buildCoffeeCart() {
   // The barista, framed in the window: cap pulled low, black mask,
   // eyes catching the light — you know he's there
   const barista = new THREE.Group();
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.5, 0.24), mat(0x5a3a22));
-  torso.position.y = 0.85;
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.5, 0.24), mat(0x8a5a34));
+  torso.position.y = 1.0;
   const apron = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.4, 0.03), mat(0xcfc5ae));
-  apron.position.set(0, 0.87, 0.13);
+  apron.position.set(0, 1.02, 0.13);
   const bHead = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 9), mat(0xc9a175));
-  bHead.position.y = 1.08; // framed in the service window (0.88–1.28)
+  bHead.position.set(0, 1.4, 0.14);
   addEyes(bHead, { y: 0.03, spread: 0.065, size: 0.028, forward: 0.14 });
   const bMask = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 8), mat(0x2c2c2c));
   bMask.scale.set(0.95, 0.6, 0.56);
   bMask.position.set(0, -0.065, 0.095);
   bHead.add(bMask);
   // Cap pulled low — the brim tilts down over the top of his eyes
-  const bCap = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.19, 0.1, 10), mat(0x2c2c2c));
+  const bCap = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.19, 0.1, 10), mat(0x3f6650));
   bCap.position.y = 0.08;
-  const bBrim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.17), mat(0x2c2c2c));
+  const bBrim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.17), mat(0x34553f));
   bBrim.position.set(0, 0.045, 0.17);
   bBrim.rotation.x = 0.3;
-  bHead.add(bCap, bBrim);
+  const bCrown = new THREE.Mesh(
+    new THREE.SphereGeometry(0.176, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x3f6650));
+  bCrown.position.y = 0.12;
+  bCrown.scale.y = 0.6;
+  bHead.add(bCap, bCrown, bBrim);
   barista.add(torso, apron, bHead);
-  barista.position.set(0.08, 0, 0.02);
+  // Forearms resting on the counter — he's leaning out to talk
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.36, 6), mat(0x5a3a22));
+    arm.position.set(side * 0.25, 0.98, 0.22);
+    arm.rotation.set(Math.PI / 2, 0, side * 0.35);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), mat(0xc9a175));
+    hand.position.set(side * 0.19, 0.97, 0.4);
+    barista.add(arm, hand);
+  }
+  barista.position.set(0.12, 0, 0.2);
   g.add(barista);
 
   return g;

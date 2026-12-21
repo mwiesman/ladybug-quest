@@ -1073,14 +1073,14 @@ function drawCoffee(ctx) {
     ctx.fill();
     ctx.restore();
     // Cap pulled low — the brim cuts across the top of his eyes
-    shape(ctx, '#2c2c2c', 6, (c) => {
+    shape(ctx, '#3f6650', 6, (c) => {
       c.moveTo(cx - m.hw - 6, m.cy - 16);
       c.quadraticCurveTo(cx - m.hw - 2, m.cy - 84, cx, m.cy - 88);
       c.quadraticCurveTo(cx + m.hw + 2, m.cy - 84, cx + m.hw + 6, m.cy - 20);
       c.quadraticCurveTo(cx, m.cy - 44, cx - m.hw - 6, m.cy - 16);
       c.closePath();
     });
-    shape(ctx, '#232323', 5, (c) => {
+    shape(ctx, '#34553f', 5, (c) => {
       c.moveTo(cx - 62, m.cy - 24);
       c.quadraticCurveTo(cx, m.cy + 6, cx + 62, m.cy - 26);
       c.quadraticCurveTo(cx, m.cy - 12, cx - 62, m.cy - 24);
