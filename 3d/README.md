@@ -77,12 +77,14 @@ the ring, floating hearts, and every NPC congratulating you once afterward.
     quest.js          interaction checks (port of systems/interaction.js)
     dialog.js         dialog phase machine (port of systems/dialog.js)
     touch.js          tap-to-move / tap-to-interact (ground-plane raycast)
-    areas3d.js        procedural low-poly builders for the six areas
-    meadow.js         the redesigned meadow: ground, grass, oak, treeline, skyline, light
-    couple.js         skinned girl + boy: skeleton, painted faces, masks, poses, walk cycle
-    director.js       stages the intro, proposal and ending in the meadow
-    camera.js         per-area follow camera + directed shots
-    characters.js     primitive-based character meshes (no external assets)
+    areas3d.js        area registry; each area is built on first visit
+    kit.js            shared landscape kit: ground, grass, trees, water, props, sky, light
+    meadow.js  park.js  playground.js  boathouse.js  gate.js  woods.js
+                      one file per area: terrain, paths, props, collision
+    couple.js         the girl and boy; shared skeleton, faces, masks, poses, walk cycle
+    cast.js           everyone else: hippie, kid, parent, fisherman, barista, animals
+    director.js       staged scenes (intro, proposal, ending) and conversation framing
+    camera.js         follow camera + directed shots
     lineup.js         cast viewer (/3d/lineup.html) — turntable of all models
     portrait.js       hand-drawn 2D dialog portraits (review at /3d/portraits.html)
     save.js           localStorage save/load (own key, never collides with 2D)
@@ -100,15 +102,16 @@ out of the service window. To iterate on the models, open
 **`/3d/lineup.html`** — a slow-turntable lineup of the whole cast
 (add `?focus=Name` for a close-up of one model).
 
-## Meadow redesign (experiment)
+## The look
 
-The meadow and the two leads use a new look: chunky nearest-filtered pixel
-textures, late-afternoon light, wind-blown grass, and jointed characters. The
-intro, proposal and ending play out in the scene instead of on a black card.
-The other five areas and their NPCs still use the original style.
+Chunky nearest-filtered pixel textures, late-afternoon light, wind-blown grass
+and jointed characters, in the lane of the 8-bit original and RuneScape-era 3D.
+The intro, proposal and ending play out in the scene, and talking to anyone
+pulls the camera in close.
 
-- `/3d/studio.html?pose=kneel&turn=0.9&zoom=4` (dev server only) views the pair
-  in any pose from `P` in `couple.js`; add `&walk=3.4` or `&mood=happy`
+- `/3d/studio.html?pose=kneel&turn=0.9&zoom=4` (dev server only) views models
+  in any pose from `P` in `couple.js`; add `&who=dog,squirrel`, `&walk=3.4` or `&mood=happy`
+- `/3d/?figure=a` (or `b`, `c`) tries the lead's alternative silhouettes, from `FIGURES` in `couple.js`
 - `/3d/?grass=5000` overrides the grass count (17000 on desktop, 7000 on touch)
 
 ## Audio & saves
@@ -124,7 +127,7 @@ The other five areas and their NPCs still use the original style.
 
 ## Not (yet) in the 3D version
 
-- Animation rigs for the NPCs (they bob, flap, and wag; the girl and boy have real walk cycles)
+- World map overlay (Tab in the 8-bit game)
 
 ## Standalone desktop app?
 

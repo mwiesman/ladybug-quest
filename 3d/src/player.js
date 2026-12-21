@@ -28,8 +28,15 @@ export function isKeyDown(code) { return !!keys[code]; }
 
 // Static circle obstacles come from the area builders; dynamic blockers
 // (gate fence, logs, water) are checked here against world flags.
-export function isBlocked(area, x, y, obstacles) {
-  for (const o of obstacles) {
+// place: { obstacles, blocked? } from the area builder. Obstacles are circles
+// { x, y, r } or boxes { x0, x1, y0, y1 }.
+export function isBlocked(area, x, y, place) {
+  if (place.blocked?.(x, y)) return true;
+  for (const o of place.obstacles) {
+    if (o.x0 !== undefined) {
+      if (x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1) return true;
+      continue;
+    }
     const dx = x - o.x, dy = y - o.y;
     if (dx * dx + dy * dy < o.r * o.r) return true;
   }
@@ -42,6 +49,7 @@ export function isBlocked(area, x, y, obstacles) {
     if (!state.gateUnlocked && inGateway) return true;
     // Fence itself blocks even when unlocked, except the gateway
     if (state.gateUnlocked && inCorner && y > 200 && y < 215 && !(x > 388 && x < 442)) return true;
+    if (state.gateUnlocked && y < 215 && Math.abs(x - 380) < 5) return true;
     // Logs block the north band until cleared
     if (!state.logsCleared && y < 65 && x > 240 && x < 360) return true;
   }
@@ -63,7 +71,7 @@ export function isBlocked(area, x, y, obstacles) {
 // --- Movement --------------------------------------------------------
 
 // Returns 'arrived-interact' when a tapped interactable has been reached
-export function updatePlayer(dt, obstacles) {
+export function updatePlayer(dt, place) {
   let dx = 0, dy = 0;
   if (keys.KeyW || keys.ArrowUp) dy -= 1;
   if (keys.KeyS || keys.ArrowDown) dy += 1;
@@ -99,8 +107,10 @@ export function updatePlayer(dt, obstacles) {
 
   // Axis-separated so you slide along obstacles
   const prevX = player.x, prevY = player.y;
-  if (!isBlocked(state.currentArea, nx, player.y, obstacles)) player.x = nx;
-  if (!isBlocked(state.currentArea, player.x, ny, obstacles)) player.y = ny;
+  // (a save from an older layout may start inside something: let her walk out)
+  const stuck = isBlocked(state.currentArea, player.x, player.y, place);
+  if (stuck || !isBlocked(state.currentArea, nx, player.y, place)) player.x = nx;
+  if (stuck || !isBlocked(state.currentArea, player.x, ny, place)) player.y = ny;
 
   // Clamp inside the area (transitions trigger near the edge first)
   player.x = Math.max(8, Math.min(632, player.x));

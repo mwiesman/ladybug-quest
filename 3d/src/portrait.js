@@ -539,6 +539,19 @@ function drawFisherman(ctx) {
   finish(ctx);
 }
 
+function daisy(ctx, x, y, r, color, inked = false) {
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.ellipse(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.5, r * 0.3, a, 0, Math.PI * 2);
+    ctx.fillStyle = color; ctx.fill();
+    if (inked) { ink(ctx, 2); ctx.stroke(); }
+  }
+  ctx.beginPath(); ctx.arc(x, y, r * 0.3, 0, Math.PI * 2);
+  ctx.fillStyle = '#e8a020'; ctx.fill();
+  if (inked) { ink(ctx, 2); ctx.stroke(); }
+}
+
 function drawHippie(ctx) {
   backdrop(ctx, 'rgba(150, 110, 220, 0.5)');
   withLean(ctx, 0.055, () => {
@@ -579,6 +592,11 @@ function drawHippie(ctx) {
       c.closePath();
     });
 
+    // flower crown over the band
+    ['#fff6e0', '#f07a9a', '#f6b63c', '#b79af0', '#fff6e0', '#f0603c', '#f6b63c'].forEach((col, i) => {
+      const u = (i - 3) / 3;
+      daisy(ctx, m.cx + u * (m.hw + 1), m.cy - 33 - 8 * (1 - u * u) - u * 5, i % 2 ? 13 : 16, col, true);
+    });
     animeEyes(ctx, m, { iris: '#5a4a2a', mood: 'calm' });
     // Round glasses
     for (const side of [-1, 1]) {
@@ -590,14 +608,10 @@ function drawHippie(ctx) {
     });
 
     animeMask(ctx, m, {
-      color: '#ff6347', bandana: true,
+      color: '#2f8f8c', bandana: true,
       pattern: (c, x, y, r) => {
-        c.fillStyle = 'rgba(255, 230, 200, 0.8)';
-        for (const [dx, dy] of [[-r * 0.35, -2], [0, 8], [r * 0.35, -4], [0, -14]]) {
-          c.beginPath();
-          c.arc(x + dx, y + dy, 3.2, 0, Math.PI * 2);
-          c.fill();
-        }
+        // daisy print
+        for (const [dx, dy] of [[-r * 0.42, -4], [0, -10], [r * 0.42, -6], [-r * 0.2, 14], [r * 0.24, 12], [0, 36]]) daisy(c, x + dx, y + dy, 7, '#fff6e0');
       }
     });
 
@@ -622,7 +636,7 @@ function drawKid(ctx) {
   backdrop(ctx, 'rgba(255, 160, 40, 0.5)');
   withLean(ctx, -0.07, () => {
     const m = metrics();
-    const skin = '#b0714a'; // the kid is mixed race — warm brown skin
+    const skin = '#cf9668'; // the kid is mixed race
     animeBody(ctx, m, { skin, torso: '#ffa500', sleeves: '#ff8c00', shoulderTilt: 11 });
     animeHeadBase(ctx, m, skin);
 
@@ -644,20 +658,6 @@ function drawKid(ctx) {
       c.moveTo(m.cx, m.cy - 96);
       c.lineTo(m.cx, m.cy - 56);
     });
-    // Dark curls poking out from under the cap
-    shape(ctx, '#2a1f18', 4, (c) => {
-      c.moveTo(m.cx + 26, m.cy - 44);
-      c.quadraticCurveTo(m.cx + 46, m.cy - 60, m.cx + 52, m.cy - 40);
-      c.quadraticCurveTo(m.cx + 44, m.cy - 30, m.cx + 26, m.cy - 44);
-      c.closePath();
-    });
-    shape(ctx, '#2a1f18', 4, (c) => {
-      c.moveTo(m.cx - 30, m.cy - 46);
-      c.quadraticCurveTo(m.cx - 48, m.cy - 58, m.cx - 52, m.cy - 38);
-      c.quadraticCurveTo(m.cx - 42, m.cy - 30, m.cx - 30, m.cy - 46);
-      c.closePath();
-    });
-
     animeEyes(ctx, m, { iris: '#33210f' });
     ctx.fillStyle = 'rgba(90, 50, 30, 0.75)';
     for (const [dx, dy] of [[-44, 22], [-36, 28], [-48, 30], [44, 20], [36, 26], [48, 28]]) {
@@ -678,18 +678,18 @@ function drawParent(ctx) {
 
     // Shoulder-length hair behind
     for (const side of [-1, 1]) {
-      shape(ctx, '#33200e', 5, (c) => {
+      shape(ctx, '#5a3520', 5, (c) => {
         c.moveTo(m.cx + side * (m.hw - 12), m.cy - 40);
-        c.quadraticCurveTo(m.cx + side * (m.hw + 30), m.cy + 40, m.cx + side * (m.hw + 16), m.cy + 150);
-        c.lineTo(m.cx + side * (m.hw - 18), m.cy + 128);
+        c.quadraticCurveTo(m.cx + side * (m.hw + 30), m.cy + 40, m.cx + side * (m.hw + 16), m.cy + 215);
+        c.lineTo(m.cx + side * (m.hw - 18), m.cy + 196);
         c.quadraticCurveTo(m.cx + side * (m.hw - 12), m.cy + 40, m.cx + side * (m.hw - 20), m.cy - 16);
         c.closePath();
       });
     }
-    animeBody(ctx, m, { skin: '#fbd3a2', torso: '#6b8e23', sleeves: '#7ba02e', shoulderTilt: -7 });
+    animeBody(ctx, m, { skin: '#fbd3a2', torso: '#7f9a3c', sleeves: '#8dab48', shoulderTilt: -7 });
     animeHeadBase(ctx, m, '#fbd3a2');
 
-    shape(ctx, '#33200e', 6, (c) => {
+    shape(ctx, '#5a3520', 6, (c) => {
       c.moveTo(m.cx - m.hw - 6, m.cy - 8);
       c.quadraticCurveTo(m.cx - m.hw - 6, m.cy - 84, m.cx - 2, m.cy - 90);
       c.quadraticCurveTo(m.cx + m.hw + 6, m.cy - 86, m.cx + m.hw + 6, m.cy - 12);
@@ -699,16 +699,31 @@ function drawParent(ctx) {
       c.closePath();
     });
     // Sun hat: wide ellipse at an angle
-    shape(ctx, '#4a4a4a', 6, (c) =>
+    shape(ctx, '#8a7f74', 6, (c) =>
       c.ellipse(m.cx + 2, m.cy - 78, m.hw + 54, 22, -0.08, 0, Math.PI * 2));
-    shape(ctx, '#5a5a5a', 5, (c) => {
+    shape(ctx, '#9a8f84', 5, (c) => {
       c.moveTo(m.cx - 46, m.cy - 80);
       c.quadraticCurveTo(m.cx, m.cy - 132, m.cx + 46, m.cy - 86);
       c.quadraticCurveTo(m.cx, m.cy - 62, m.cx - 46, m.cy - 80);
     });
 
+    // rust ribbon round the crown
+    shape(ctx, '#c8693c', 4, (c) => {
+      c.moveTo(m.cx - 47, m.cy - 84);
+      c.quadraticCurveTo(m.cx, m.cy - 66, m.cx + 47, m.cy - 90);
+      c.lineTo(m.cx + 45, m.cy - 78);
+      c.quadraticCurveTo(m.cx, m.cy - 55, m.cx - 46, m.cy - 73);
+      c.closePath();
+    });
+
     animeEyes(ctx, m, { iris: '#4a3018', lashes: true, mood: 'calm' });
-    animeMask(ctx, m, { color: '#f5f0e6' });
+    animeMask(ctx, m, {
+      color: '#fbf3e6',
+      pattern: (c, x, y, r) => {
+        for (const [dx, dy, col] of [[-r * 0.45, -4, '#e58a7c'], [0, -9, '#8fae6a'], [r * 0.45, -6, '#e8b04a'], [-r * 0.2, 13, '#e8b04a'], [r * 0.25, 12, '#c98fc0'], [0, 33, '#e58a7c']]) daisy(c, x + dx, y + dy, 6, col);
+      }
+    });
+    for (const side of [-1, 1]) stroke(ctx, '#d9a52c', 4, (c) => c.arc(m.cx + side * (m.hw + 4), m.cy + 46, 9, 0, Math.PI * 2));
 
     // Coffee raised near the shoulder
     shape(ctx, '#f5f0e6', 5, (c) => {
@@ -1034,7 +1049,7 @@ function drawCoffee(ctx) {
   withLean(ctx, 0.04, () => {
     const m = { cx, cy: 208, hw: 56 };
     // Shoulders + apron
-    shape(ctx, '#5a3a22', 6, (c) => {
+    shape(ctx, '#a8483a', 6, (c) => {
       c.moveTo(cx - 108, H - 88);
       c.quadraticCurveTo(cx - 100, m.cy + 168, cx - 46, m.cy + 152);
       c.lineTo(cx + 46, m.cy + 148);
@@ -1073,14 +1088,14 @@ function drawCoffee(ctx) {
     ctx.fill();
     ctx.restore();
     // Cap pulled low — the brim cuts across the top of his eyes
-    shape(ctx, '#3f6650', 6, (c) => {
+    shape(ctx, '#4f6b8c', 6, (c) => {
       c.moveTo(cx - m.hw - 6, m.cy - 16);
       c.quadraticCurveTo(cx - m.hw - 2, m.cy - 84, cx, m.cy - 88);
       c.quadraticCurveTo(cx + m.hw + 2, m.cy - 84, cx + m.hw + 6, m.cy - 20);
       c.quadraticCurveTo(cx, m.cy - 44, cx - m.hw - 6, m.cy - 16);
       c.closePath();
     });
-    shape(ctx, '#34553f', 5, (c) => {
+    shape(ctx, '#3f5674', 5, (c) => {
       c.moveTo(cx - 62, m.cy - 24);
       c.quadraticCurveTo(cx, m.cy + 6, cx + 62, m.cy - 26);
       c.quadraticCurveTo(cx, m.cy - 12, cx - 62, m.cy - 24);

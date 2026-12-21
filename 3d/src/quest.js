@@ -29,6 +29,7 @@ export function getSquirrelPosition() {
 export function getNPCPosition(npc) {
   if (npc === state.npcs.squirrel) return getSquirrelPosition();
   if (npc === state.npcs.bird && npc.flies) return getBirdPosition();
+  if (npc === state.npcs.kid && state.kidAt) return { x: state.kidAt.x, y: state.kidAt.y };
   return { x: npc.x, y: npc.y };
 }
 

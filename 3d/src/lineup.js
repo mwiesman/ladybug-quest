@@ -2,8 +2,8 @@
 // iteration. Serve at /3d/lineup.html. Not part of the game.
 
 import * as THREE from 'three';
-import { buildLadybug, NPC_BUILDERS } from './characters.js';
-import { buildHeroine as buildGirl, buildHero as buildBoy } from './couple.js';
+import { NPC_BUILDERS } from './cast.js';
+import { buildHeroine as buildGirl, buildHero as buildBoy, buildBug as buildLadybug } from './couple.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -62,7 +62,7 @@ const cast = [
   ['Dog', NPC_BUILDERS.dog()],
   ['Squirrel', NPC_BUILDERS.squirrel()],
   ['Bird', NPC_BUILDERS.bird()],
-  ['Coffee Shack', NPC_BUILDERS.coffeeCart()],
+  ['Barista', NPC_BUILDERS.coffeeCart()],
   ['Ladybug', buildLadybug()]
 ];
 
@@ -78,7 +78,7 @@ for (let i = 0; i < cast.length; i++) {
   scene.add(pivot);
   turntables.push(pivot);
   const label = nameLabel(name);
-  label.position.set(x, name === 'Coffee Shack' ? 2.9 : 1.9, 0);
+  label.position.set(x, name === 'Barista' ? 2.9 : 1.9, 0);
   scene.add(label);
 }
 
@@ -87,7 +87,7 @@ const focus = new URLSearchParams(location.search).get('focus');
 const focusIdx = cast.findIndex(([name]) => name.toLowerCase() === (focus || '').toLowerCase());
 if (focusIdx >= 0) {
   const fx = (focusIdx - (cast.length - 1) / 2) * spacing;
-  const big = cast[focusIdx][0] === 'Coffee Shack';
+  const big = cast[focusIdx][0] === 'Barista';
   camera.position.set(fx, big ? 1.6 : 1.1, big ? 4.2 : 2.4);
   camera.lookAt(fx, big ? 0.9 : 0.55, 0);
 } else {

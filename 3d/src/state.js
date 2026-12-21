@@ -66,6 +66,12 @@ export const state = {
   birdStoppedX: 0,
   birdStoppedY: 0,
 
+  // The kid dashes over while you talk to the parent
+  kidAt: null, // { x, y } once he has moved
+
+  // First visit to the woods: a red glimpse between the trees
+  woodsSeen: false,
+
   // Area transition
   transitioning: false,
 

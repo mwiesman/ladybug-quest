@@ -21,6 +21,7 @@ export function saveGame() {
     birdStoppedX: state.birdStoppedX,
     birdStoppedY: state.birdStoppedY,
     proposalDone: state.proposalDone,
+    woodsSeen: state.woodsSeen,
     boy: { x: state.boy.x, y: state.boy.y },
     npcs: {},
     worldItems: {},
@@ -69,6 +70,7 @@ export function applySaveData(data) {
   state.birdStoppedX = data.birdStoppedX ?? 0;
   state.birdStoppedY = data.birdStoppedY ?? 0;
   state.proposalDone = data.proposalDone ?? false;
+  state.woodsSeen = data.woodsSeen ?? false;
   if (data.boy) {
     state.boy.x = data.boy.x;
     state.boy.y = data.boy.y;

@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { pixelTexture } from './meadow.js';
+import { pixelTexture } from './kit.js';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
@@ -41,7 +41,7 @@ function makeSkeleton() {
 // ---------------------------------------------------------------- lofting
 
 // rings: [x, y, z, rx, rz, weights, color]; weights is {bone: w} or fn(px)
-function loft(rings, { sides = 10, uvScale = 7, wave = null } = {}) {
+export function loft(rings, { sides = 10, uvScale = 7, wave = null } = {}) {
   const pos = [], uv = [], col = [], si = [], sw = [], index = [];
   const c = new THREE.Color();
   rings.forEach(([x, y, z, rx, rz, w, color], i) => {
@@ -83,7 +83,7 @@ function loft(rings, { sides = 10, uvScale = 7, wave = null } = {}) {
   return g;
 }
 
-function armRings(s, skin, sleeve, sleeveEnd) {
+export function armRings(s, skin, sleeve, sleeveEnd) {
   const A = s > 0 ? 'armL' : 'armR', F = s > 0 ? 'foreL' : 'foreR', H = s > 0 ? 'handL' : 'handR';
   const c = (y) => (y > sleeveEnd ? sleeve : skin);
   const cuff = sleeveEnd;
@@ -111,13 +111,13 @@ function armRings(s, skin, sleeve, sleeveEnd) {
     [mix(0), cuff, mix(2), mix(3), mix(4), w, skin]);
   return R;
 }
-const thumb = (s, skin) => loft([
+export const thumb = (s, skin) => loft([
   [s * 0.226, 0.6, 0.03, 0.013, 0.014, { [s > 0 ? 'handL' : 'handR']: 1 }, skin],
   [s * 0.218, 0.57, 0.052, 0.013, 0.014, { [s > 0 ? 'handL' : 'handR']: 1 }, skin],
   [s * 0.216, 0.55, 0.055, 0.001, 0.001, { [s > 0 ? 'handL' : 'handR']: 1 }, skin]
 ], { sides: 6 });
 
-function legRings(s, color, k = 1) {
+export function legRings(s, color, k = 1) {
   const T = s > 0 ? 'thighL' : 'thighR', S = s > 0 ? 'shinL' : 'shinR', F = s > 0 ? 'footL' : 'footR';
   return [
     [s * 0.06, 0.7, 0, 0.066 * k, 0.09 * k, { hips: 1 }, color],
@@ -130,7 +130,7 @@ function legRings(s, color, k = 1) {
     [s * 0.08, 0.075, 0, 0.05 * k, 0.054 * k, { [S]: 0.7, [F]: 0.3 }, color]
   ];
 }
-function shoe(s, color, sole, shaft = 0.13) {
+export function shoe(s, color, sole, shaft = 0.13) {
   const w = { [s > 0 ? 'footL' : 'footR']: 1 };
   const F = s > 0 ? 'footL' : 'footR', S = s > 0 ? 'shinL' : 'shinR';
   const upper = loft([
@@ -144,7 +144,7 @@ function shoe(s, color, sole, shaft = 0.13) {
   ]);
   return [upper, base];
 }
-const neckRings = (skin) => [
+export const neckRings = (skin) => [
   [0, 1.06, -0.004, 0.058, 0.055, { chest: 1 }, skin], [0, 1.11, 0, 0.046, 0.05, { chest: 0.4, neck: 0.6 }, skin],
   [0, 1.22, 0.008, 0.045, 0.05, { neck: 0.5, head: 0.5 }, skin]
 ];
@@ -164,13 +164,13 @@ function headDim(y) {
   }
   return [0, 0, -0.01];
 }
-const onHead = (theta, y, s = 1) => {
+export const onHead = (theta, y, s = 1) => {
   const [rx, rz, zc] = headDim(y);
   return [Math.sin(theta) * rx * s, y * s, zc + Math.cos(theta) * rz * s];
 };
 
 // Generic patch over (theta, v); fn returns [x, y, z, u, v, shade]
-function patch(nt, nv, fn, { closed = false } = {}) {
+export function patch(nt, nv, fn, { closed = false } = {}) {
   const pos = [], uv = [], col = [], index = [];
   for (let i = 0; i <= nv; i++) for (let j = 0; j <= nt; j++) {
     const [x, y, z, u, v, s = 1] = fn(j / nt, i / nv);
@@ -205,33 +205,52 @@ function headGeometry() {
   }, { closed: true });
 }
 
+// Everyone's eyes differ: size, how open, lashes, brows, age lines.
+//   w, h      eye size in texels          gap    inner edge from the nose line
+//   half      heavy upper lid (texels)    lash   0 none, 1 short, 2 full
+//   brow      [thickness, lift, tilt]     tilt > 0 raises the inner end
+export const EYES = {
+  heroine: { w: 10, h: 11, gap: 6, half: 0, lash: 2, brow: [2, 0, 1], iris: 7 },
+  hero: { w: 9, h: 8, gap: 7, half: 1, lash: 0, brow: [3, 1, 1], iris: 6 },
+  kid: { w: 11, h: 12, gap: 6, half: 0, lash: 0, brow: [2, -3, 1], iris: 8 },
+  mom: { w: 11, h: 9, gap: 6, half: 0, lash: 1, brow: [1, -1, 0], iris: 7, shadow: true },
+  hippie: { w: 10, h: 9, gap: 7, half: 3, lash: 0, brow: [2, -2, 2], iris: 7 },
+  fisherman: { w: 8, h: 6, gap: 8, half: 1, lash: 0, brow: [4, 2, 0], iris: 5, lines: true },
+  barista: { w: 10, h: 7, gap: 6, half: 1, lash: 0, brow: [3, 2, -1], iris: 6 }
+};
+
 // Pixel face. mood: open | blink | happy | wide
-function faceTexture(skin, iris, brow, lashes, mood) {
+function faceTexture(skin, iris, brow, style, mood) {
+  const E = EYES[style] ?? EYES.hero, INK = '#2a1a14';
   return pixelTexture(68, 84, (ctx) => {
     const px = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
     px(0, 0, 68, 84, skin.base);
     for (const s of [0, 1]) {
-      const X = s ? 40 : 18, m = (x, w) => (s ? X + x : X + 10 - x - w); // mirrored
-      const Y = 32;
+      const m = (x, w) => (s ? 34 + E.gap + x : 34 - E.gap - x - w); // x runs outward from the nose
+      const w = E.w, bottom = 42;
       if (mood === 'happy') {
-        px(m(0, 2), Y + 4, 2, 2, '#2a1a14'); px(m(2, 6), Y + 2, 6, 2, '#2a1a14'); px(m(8, 2), Y + 4, 2, 2, '#2a1a14');
+        px(m(0, 2), 37, 2, 2, INK); px(m(2, w - 4), 35, w - 4, 2, INK); px(m(w - 2, 2), 37, 2, 2, INK);
       } else if (mood === 'blink') {
-        px(m(0, 10), Y + 6, 10, 2, '#2a1a14'); if (lashes) px(m(10, 2), Y + 5, 2, 2, '#2a1a14');
+        px(m(0, w), 38, w, 2, INK);
+        if (E.lash) px(m(w, 1), 37, 1, 2, INK);
       } else {
-        const h = mood === 'wide' ? 13 : 11, y0 = Y + 10 - h;
-        px(m(0, 10), y0, 10, h, '#fffaf2');
-        px(m(1, 7), y0 + 1, 7, h - 1, iris[0]); px(m(1, 7), y0 + h - 3, 7, 3, iris[1]);
-        px(m(3, 3), y0 + 2, 3, h - 4, '#1d1210');
-        px(X + (s ? 2 : 3), y0 + 1, 3, 3, '#ffffff');
-        // arched lid, open at the inner corner
-        px(m(0, 1), y0, 1, 2, skin.base); px(m(9, 1), y0, 1, 2, skin.base);
-        px(m(1, 8), y0 - 1, 8, 2, '#2a1a14'); px(m(0, 1), y0 + 1, 1, 2, '#2a1a14'); px(m(9, 2), y0 + 1, 2, 2, '#2a1a14');
-        px(m(0, 1), y0 + h - 1, 1, 1, skin.base); px(m(9, 1), y0 + h - 1, 1, 1, skin.base);
-        if (lashes) { px(m(10, 2), y0, 2, 2, '#2a1a14'); px(m(11, 2), y0 - 2, 2, 2, '#2a1a14'); }
-        px(m(1, 8), y0 + h, 8, 1, skin.shade);
+        const h = E.h + (mood === 'wide' ? 2 : 0), y0 = bottom - h, half = mood === 'wide' ? 0 : E.half, off = Math.floor((w - E.iris) / 2);
+        px(m(0, w), y0, w, h, '#fffaf2');
+        px(m(off, E.iris), y0 + 1, E.iris, h - 1, iris[0]); px(m(off, E.iris), y0 + h - 3, E.iris, 3, iris[1]);
+        px(m(off + Math.floor(E.iris / 2) - 1, 3), y0 + 2, 3, Math.max(3, h - 4), '#1d1210');
+        px((s ? 34 + E.gap : 34 - E.gap - w) + off + 1, y0 + 1 + half, 2, 2, '#ffffff');
+        // rounded corners
+        for (const x of [0, w - 1]) { px(m(x, 1), y0, 1, 2, skin.base); px(m(x, 1), y0 + h - 1, 1, 1, skin.base); }
+        if (half) px(m(0, w), y0, w, half, skin.shade); // relaxed lid
+        if (E.shadow) px(m(1, w - 1), y0 - 3, w - 1, 2, skin.blush);
+        px(m(1, w - 2), y0 + half - 1, w - 2, 2, INK); px(m(0, 1), y0 + half + 1, 1, 1, INK); px(m(w - 1, 1), y0 + half + 1, 1, 1, INK);
+        if (E.lash >= 1) px(m(w, 1), y0 - 1, 1, 2, INK);
+        if (E.lash >= 2) { px(m(w, 2), y0, 2, 1, INK); px(m(w + 1, 1), y0 - 2, 1, 2, INK); }
+        px(m(1, w - 2), y0 + h, w - 2, 1, skin.shade);
       }
-      const by = mood === 'wide' ? 16 : mood === 'happy' ? 20 : 21;
-      px(m(0, 3), by, 3, 2, brow); px(m(2, 5), by, 5, 2, brow); px(m(6, 4), by + 2, 4, 2, brow);
+      if (E.lines) for (const [dx, y] of [[2, 35], [3, 38], [2, 41]]) px(m(w + dx - 1, 3), y, 3, 1, skin.shade);
+      const [th, lift, tilt] = E.brow, by = 25 + lift - (mood === 'wide' ? 4 : mood === 'happy' ? 2 : 0) - Math.max(0, E.h - 9) + (th > 2 ? 0 : 1);
+      px(m(0, 3), by - (tilt > 0 ? tilt - 1 : tilt), 3, th, brow); px(m(3, w - 5), by - 1, w - 5, th, brow); px(m(w - 2, 3), by + (tilt >= 0 ? 1 : 0), 3, Math.max(1, th - 1), brow);
       px(m(5, 8), 45, 8, 4, skin.blush);
     }
     px(32, 40, 4, 5, skin.shade); px(33, 38, 3, 5, skin.light);
@@ -240,7 +259,7 @@ function faceTexture(skin, iris, brow, lashes, mood) {
 
 // Lower-face covering. Same function as the head, pushed out a touch, with a
 // nose ridge — so it sits below the eyes and follows the jaw like cloth.
-function maskPoint(theta, y, s) {
+export function maskPoint(theta, y, s) {
   const yy = Math.max(y, -0.115);
   const [rx, rz, zc] = headDim(yy);
   const tuck = 1 - Math.max(0, -0.115 - y) * 2.3; // narrows under the chin
@@ -248,12 +267,12 @@ function maskPoint(theta, y, s) {
   return [Math.sin(theta) * rx * s * tuck, y, zc + Math.cos(theta) * rz * s * tuck + nose];
 }
 
-function tube(points, r, color) {
+export function tube(points, r, color) {
   const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 8, r, 5);
   return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color }));
 }
 
-function surgicalMask(map, strap) {
+export function surgicalMask(map, strap) {
   const g = new THREE.Group(), W = 1.18;
   // the last row folds in under the chin so it never looks hollow from below
   const cloth = new THREE.Mesh(patch(16, 10, (a, row) => {
@@ -274,7 +293,7 @@ function surgicalMask(map, strap) {
   return g;
 }
 
-function bandana(map) {
+export function bandana(map) {
   const g = new THREE.Group();
   const mat = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide });
   const cloth = new THREE.Mesh(patch(34, 10, (a, row) => {
@@ -309,7 +328,7 @@ function bandana(map) {
 }
 
 // Hair cap from the crown down to a hairline that depends on angle
-function hairCap(color, hairline, thickness, strands = 26) {
+export function hairCap(color, hairline, thickness, strands = 26) {
   const c = new THREE.Color(color);
   const g = patch(52, 11, (a, b) => {
     const t = (a - 0.5) * Math.PI * 2;
@@ -331,7 +350,7 @@ function tintGeo(g, c) {
   for (let i = 0; i < a.count; i++) a.setXYZ(i, a.getX(i) * c.r, a.getY(i) * c.g, a.getZ(i) * c.b);
 }
 // A lock of hair: tapered tube, flattened
-function lock(points, r0, color, sides = 6) {
+export function lock(points, r0, color, sides = 6) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
   const g = new THREE.TubeGeometry(curve, 8, 1, sides), p = g.attributes.position, v = new THREE.Vector3(), q = new THREE.Vector3();
   const col = new Float32Array(p.count * 3), c = new THREE.Color(color);
@@ -354,7 +373,7 @@ function lock(points, r0, color, sides = 6) {
 
 // ---------------------------------------------------------------- assembly
 
-function assemble({ skinHex, parts, clothMap, cloth, face, hair, mask, scale }) {
+export function assemble({ skinHex, parts, clothMap, cloth, face, hair, mask, scale }) {
   const group = new THREE.Group(), pose = new THREE.Group();
   group.add(pose);
   const bones = makeSkeleton();
@@ -391,8 +410,8 @@ function assemble({ skinHex, parts, clothMap, cloth, face, hair, mask, scale }) 
     ear.position.set(s * 0.151, -0.012, -0.004);
     bones.head.add(ear);
   }
-  const hairMesh = new THREE.Mesh(mergeGeometries(hair.map((g) => { g.deleteAttribute('uv'); return g; })),
-    new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const hairMesh = hair.length ? new THREE.Mesh(mergeGeometries(hair.map((g) => { g.deleteAttribute('uv'); return g; })),
+    new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })) : new THREE.Group();
   hairMesh.castShadow = true;
   bones.head.add(hairMesh, mask);
   bones.head.scale.setScalar(1.12); // a touch of storybook proportion
@@ -405,11 +424,21 @@ function assemble({ skinHex, parts, clothMap, cloth, face, hair, mask, scale }) 
   return group;
 }
 
-function faces(skin, iris, brow, lashes) {
-  return Object.fromEntries(['open', 'blink', 'happy', 'wide'].map((m) => [m, faceTexture(skin, iris, brow, lashes, m)]));
+export function faces(skin, iris, brow, style) {
+  return Object.fromEntries(['open', 'blink', 'happy', 'wide'].map((m) => [m, faceTexture(skin, iris, brow, style, m)]));
 }
 
-export function buildHeroine() {
+// Lead's silhouette, to choose between (/3d/?figure=a|b|c). An adult woman in
+// everyday proportions; `now` is the original straight-cut version.
+export const FIGURES = {
+  now: { bust: 0, waist: 1, hip: 1, head: 1.12, scale: 0.98 },
+  a: { bust: 0.15, waist: 0.94, hip: 1.04, head: 1.06, scale: 1.02 },
+  b: { bust: 0.27, waist: 0.88, hip: 1.08, head: 1.03, scale: 1.05 },
+  c: { bust: 0.36, waist: 0.84, hip: 1.13, head: 1.0, scale: 1.07 }
+};
+
+export function buildHeroine(figure = new URLSearchParams(location.search).get('figure') ?? 'now') {
+  const F = FIGURES[figure] ?? FIGURES.now, wst = F.waist, hp = F.hip;
   const skin = 0xf6c9a0, brown = 0x7d431d;
   const gingham = pixelTexture(8, 8, (ctx) => {
     ctx.fillStyle = '#fbf1e2'; ctx.fillRect(0, 0, 8, 8);
@@ -424,11 +453,15 @@ export function buildHeroine() {
   const cloth = [
     loft([ // bodice into skirt
       [0, 1.075, 0, 0.085, 0.062, { chest: 1 }, W], [0, 1.045, 0.002, 0.138, 0.088, { chest: 1 }, W],
-      [0, 0.97, 0.008, 0.142, 0.104, { chest: 1 }, W], [0, 0.88, 0.004, 0.118, 0.092, { spine: 0.6, chest: 0.4 }, W],
-      [0, 0.815, 0, 0.108, 0.084, { spine: 1 }, W], [0, 0.79, 0, 0.116, 0.092, { spine: 0.6, hips: 0.4 }, W],
-      [0, 0.72, 0, 0.17, 0.142, { hips: 1 }, W], [0, 0.6, 0, 0.222, 0.19, (x) => ({ ...skirtW(x), hips: 0.9 }), W],
+      [0, 0.97, 0.008, 0.142, 0.104, { chest: 1 }, W], [0, 0.925, 0.006, 0.133, 0.1, { chest: 1 }, W], [0, 0.875, 0.004, 0.118 * (wst + 1) / 2, 0.092, { spine: 0.6, chest: 0.4 }, W],
+      [0, 0.815, 0, 0.108 * wst, 0.084 * wst, { spine: 1 }, W], [0, 0.79, 0, 0.116 * wst, 0.092 * wst, { spine: 0.6, hips: 0.4 }, W],
+      [0, 0.72, 0, 0.17 * hp, 0.142 * hp, { hips: 1 }, W], [0, 0.6, 0, 0.222 * hp, 0.19 * hp, (x) => ({ ...skirtW(x), hips: 0.9 }), W],
       [0, 0.47, 0, 0.265, 0.232, skirtW, W], [0, 0.375, 0, 0.292, 0.26, skirtW, W]
-    ], { sides: 24, uvScale: 13, wave: (a, i) => (i < 6 ? 1 : 1 + 0.05 * Math.sin(a * 8) * ((i - 5) / 4)) }),
+    ], { sides: 24, uvScale: 13, wave: (a, i) => {
+      if (i > 6) return 1 + 0.05 * Math.sin(a * 8) * ((i - 6) / 4);
+      const t = Math.abs(a > Math.PI ? a - Math.PI * 2 : a);
+      return 1 + F.bust * [0, 0.35, 1, 0.92, 0.2, 0, 0][i] * Math.exp(-((t - 0.42) ** 2) / 0.2);
+    } }),
     ...[-1, 1].map((s) => loft([ // puffed sleeves
       [s * 0.12, 1.085, 0, 0.045, 0.055, { chest: 0.7, [s > 0 ? 'armL' : 'armR']: 0.3 }, W],
       [s * 0.152, 1.055, 0, 0.074, 0.076, { chest: 0.25, [s > 0 ? 'armL' : 'armR']: 0.75 }, W],
@@ -439,7 +472,7 @@ export function buildHeroine() {
   const parts = [
     loft(neckRings(skin)),
     loft([[0, 1.085, 0.002, 0.074, 0.066, { chest: 1 }, cream], [0, 1.05, 0.008, 0.112, 0.094, { chest: 1 }, cream]], { sides: 14 }), // collar
-    loft([[0, 0.825, 0, 0.114, 0.09, { spine: 1 }, red], [0, 0.785, 0, 0.12, 0.096, { spine: 0.6, hips: 0.4 }, red]], { sides: 16 }), // sash
+    loft([[0, 0.825, 0, 0.114 * wst, 0.09 * wst, { spine: 1 }, red], [0, 0.785, 0, 0.12 * wst, 0.096 * wst, { spine: 0.6, hips: 0.4 }, red]], { sides: 16 }), // sash
     loft([[0, 0.385, 0, 0.291, 0.259, skirtW, red], [0, 0.352, 0, 0.3, 0.268, skirtW, red]], { sides: 24, wave: (a) => 1 + 0.05 * Math.sin(a * 8) }),
     ...[-1, 1].flatMap((s) => [
       loft(armRings(s, skin, cream, 0.93)), thumb(s, skin),
@@ -467,9 +500,11 @@ export function buildHeroine() {
     for (let row = 0; row < 4; row++) for (let i = 0; i < 6; i++) ctx.fillRect(3 + i * 11 + (row % 2) * 5, 7 + row * 9, 2, 2);
   });
   const g = assemble({
-    skinHex: skin, parts, cloth, clothMap: gingham, hair, mask: surgicalMask(dots, 0xf4e6e0), scale: 0.98,
-    face: faces({ base: '#f6c9a0', shade: '#e2a97f', light: '#ffdcb8', blush: '#f0a58c' }, ['#7a4a22', '#a9703a'], '#5a2f14', true)
+    skinHex: skin, parts, cloth, clothMap: gingham, hair, mask: surgicalMask(dots, 0xf4e6e0), scale: F.scale,
+    face: faces({ base: '#f6c9a0', shade: '#e2a97f', light: '#ffdcb8', blush: '#f0a58c' }, ['#7a4a22', '#a9703a'], '#5a2f14', 'heroine')
   });
+
+  g.userData.rig.bones.head.scale.setScalar(F.head);
 
   // Pigtails on their own pivots so they can bounce
   const rig = g.userData.rig, hm = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -576,7 +611,7 @@ export function buildHero() {
 
   const g = assemble({
     skinHex: skin, parts, hair, mask: bandana(tie), scale: 1.06,
-    face: faces({ base: '#f3c49a', shade: '#dba277', light: '#ffd8b2', blush: '#eda789' }, ['#3f6a8c', '#6fa0c0'], '#241a16', false)
+    face: faces({ base: '#f3c49a', shade: '#dba277', light: '#ffd8b2', blush: '#eda789' }, ['#3f6a8c', '#6fa0c0'], '#241a16', 'hero')
   });
 
   // Ring box, held in the right hand during the proposal
@@ -620,6 +655,21 @@ const P = {
   gasp: { armL: [-0.95, 0, -0.35], foreL: [-1.75, 0, -0.2], armR: [-0.95, 0, 0.35], foreR: [-1.75, 0, 0.2], neck: [0.16, 0, 0], spine: [-0.05, 0, 0] },
   hug: { armL: [-1.3, 0, -0.32], foreL: [-0.75, 0, -0.35], armR: [-1.15, 0, 0.32], foreR: [-0.85, 0, 0.35], spine: [0.1, 0, 0], neck: [0.1, 0, 0.18] },
   present: { armL: [-1.1, 0, -0.1], foreL: [-0.55, 0, 0], armR: [0.02, 0, -0.04], foreR: [-0.2, 0, 0], neck: [0.2, 0, 0] },
+  // supporting cast
+  sketch: { // cross-legged on the grass, book in the lap
+    drop: 0.55, spine: [0.1, 0, 0], neck: [0.2, 0, 0],
+    thighL: [-1.5, 0, 0.75], shinL: [1.75, 0, -0.95], thighR: [-1.5, 0, -0.75], shinR: [1.9, 0, 0.95],
+    armL: [-0.55, 0, 0.12], foreL: [-1.0, 0, -0.5], armR: [-0.7, 0, -0.1], foreR: [-0.95, 0, 0.35]
+  },
+  sketchUp: { // looks up from the page to talk
+    drop: 0.55, spine: [0.02, 0, 0], neck: [-0.12, 0, 0.06],
+    thighL: [-1.5, 0, 0.75], shinL: [1.75, 0, -0.95], thighR: [-1.5, 0, -0.75], shinR: [1.9, 0, 0.95],
+    armL: [-0.55, 0, 0.12], foreL: [-1.0, 0, -0.5], armR: [-0.35, 0, -0.3], foreR: [-1.5, 0, -0.2]
+  },
+  cheer: { armL: [-0.15, 0, 2.55], foreL: [-0.15, 0, 0.2], armR: [-0.15, 0, -2.55], foreR: [-0.15, 0, -0.2], neck: [-0.12, 0, 0] },
+  coffee: { armR: [-0.7, 0, 0.12], foreR: [-1.25, 0, 0.25], armL: [0.1, 0, 0.18], foreL: [-0.5, 0, -0.5], hips: [0, 0, 0.03] },
+  fish: { armR: [-0.75, 0, 0.18], foreR: [-0.75, 0, 0.1], armL: [-0.6, 0, -0.3], foreL: [-1.0, 0, -0.25], spine: [0.04, 0, 0], neck: [0.12, 0, 0] },
+  lean: { spine: [0.24, 0, 0], neck: [-0.2, 0, 0], armL: [-0.75, 0, 0.3], foreL: [-0.75, 0, -0.5], armR: [-0.75, 0, -0.3], foreR: [-0.75, 0, 0.5] },
   netReady: { armR: [-0.85, 0, 0.1], foreR: [-0.55, 0, 0], armL: [-0.7, 0, -0.35], foreL: [-0.9, 0, 0], spine: [0.22, 0, 0], thighL: [-0.35, 0, 0], shinL: [0.35, 0, 0], thighR: [0.12, 0, 0], shinR: [0.25, 0, 0], drop: 0.035, neck: [-0.1, 0, 0] },
   netLow: { armR: [0.05, 0, -0.1], foreR: [-0.1, 0, 0], foreL: [-0.2, 0, 0], neck: [0.12, 0, 0] }
 };

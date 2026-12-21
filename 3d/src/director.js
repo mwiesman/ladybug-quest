@@ -11,7 +11,7 @@ import { meadowHeight, BLANKET } from './meadow.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const at = (x, y, z) => V(x, meadowHeight(x, z) + y, z);
 
-export function createDirector({ girl, boy, group }) {
+export function createDirector({ girl, boy, group, host }) {
   const bug = buildBug();
   bug.visible = false;
   bug.scale.setScalar(1.35);
@@ -20,6 +20,7 @@ export function createDirector({ girl, boy, group }) {
   let scene = null;    // 'intro' | 'ending' | null
   let shot = null, t = 0, beat = 0;
   let fly = null;      // { from, to(), dur, arc, t }
+  let glimpsing = 0;
   let bugHome = null;  // () => position the bug sits at
   const tmp = V(0, 0, 0), prev = V(0, 0, 0);
 
@@ -129,25 +130,45 @@ export function createDirector({ girl, boy, group }) {
     },
     follow(shotNow) { shot = shotNow; },
 
-    // Close two-shot while chatting to someone in the meadow
-    talk(x, z) {
+    // Close two-shot while chatting. land: current terrain; side: fixed camera
+    // direction [x, z] for people with a building at their back
+    talk(x, z, land, { eye = 0.62, dist = 4.3, side = null } = {}) {
       const g = girl.position, mx = (g.x + x) / 2, mz = (g.z + z) / 2;
       // stand side-on to the pair, so neither hides the other
       let nx = -(z - g.z), nz = x - g.x;
       const n = Math.hypot(nx, nz) || 1;
-      if (nz < 0 || (nz === 0 && nx < 0)) { nx = -nx; nz = -nz; }
       nx /= n; nz /= n;
+      if (nz < -0.05 || (Math.abs(nz) <= 0.05 && nx < 0)) { nx = -nx; nz = -nz; }
+      // prefer a view from the south, where the scenery faces the camera
+      if (side) [nx, nz] = side; else { nz += 0.55; const k = Math.hypot(nx, nz); nx /= k; nz /= k; }
       if (!shot?.talk) shot = { fov: 40, ease: 3.2, lift: 0.13, talk: true };
-      shot.pos = at(mx + nx * 4.3, 1.7, mz + nz * 4.3);
-      shot.look = at(mx - nz * 0.45, 0.55, mz + nx * 0.45);
+      const y = land.walk(mx, mz);
+      shot.pos = V(mx + nx * dist, y + eye + 1.0, mz + nz * dist);
+      shot.look = V(mx - nz * 0.7, y + eye - 0.1, mz + nx * 0.7); // right of the portrait card
     },
     endTalk() { if (shot?.talk) shot = null; },
+
+    // First steps into the woods: the ladybug lifts off a fern and is gone
+    glimpse(land) {
+      const g = girl.position, sx = g.x + 1.6, sz = g.z - 4.2, y = land.h(sx, sz) + 0.75;
+      host().add(bug);
+      bug.visible = true; bug.scale.setScalar(2.2);
+      bug.position.set(sx, y, sz);
+      frame(V(g.x + 0.5, y + 0.75, g.z - 1.0), V(sx, y + 0.1, sz), { fov: 38, lift: 0, ease: 3 });
+      glimpsing = 3.6;
+      setTimeout(() => { if (glimpsing > 0) flyTo(() => V(sx + 3.5, y + 3.2, sz - 6), 2.4, 0.6); }, 1100);
+      bugHome = null;
+    },
+    get glimpsing() { return glimpsing > 0; },
 
     actor(who) { return cast[who] ?? null; },
     get shot() { return shot; },
 
     update(dt) {
       t += dt;
+      if (glimpsing > 0 && (glimpsing -= dt) <= 0) {
+        shot = null; fly = null; bug.visible = false; bug.scale.setScalar(1.35); group.add(bug);
+      }
       if (shot?.drift) shot.pos.copy(shot.base).addScaledVector(shot.drift, Math.min(t, 9));
       if (!bug.visible) return;
       prev.copy(bug.position);
@@ -163,7 +184,7 @@ export function createDirector({ girl, boy, group }) {
         if (tmp.lengthSq() > 1e-7) bug.rotation.y = Math.atan2(tmp.x, tmp.z);
         if (fly.t === 1) fly = null;
       } else if (bugHome) bug.position.copy(bugHome());
-      bug.userData.fly(!!fly || (scene === 'ending' && (beat === 4 || beat === 5)), t);
+      bug.userData.fly(!!fly || (scene === 'ending' && (beat === 4 || beat === 5)) || (glimpsing > 0 && glimpsing < 1.3), t);
       if (!fly && scene === 'ending' && beat < 3) bug.rotation.y = 0.9 + Math.sin(t * 0.8) * 0.15;
     }
   };

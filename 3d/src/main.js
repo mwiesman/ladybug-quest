@@ -4,11 +4,11 @@
 // from the original src/data files.
 
 import * as THREE from 'three';
-import { state, MODE, toX, toZ, HALF_W, HALF_D, WORLD_SCALE } from './state.js';
-import { buildAllAreas } from './areas3d.js';
-import { NPC_BUILDERS } from './characters.js';
+import { state, MODE, toX, toZ, WORLD_SCALE } from './state.js';
+import { getArea, builtAreas } from './areas3d.js';
+import { NPC_BUILDERS, updateNPC } from './cast.js';
 import { buildHeroine, buildHero, animate, setPose } from './couple.js';
-import { meadowHeight, MEADOW_LIGHT } from './meadow.js';
+import { SMALL, buildSky, wind, playerPos, GOLDEN, WOODLAND } from './kit.js';
 import { createDirector } from './director.js';
 import { updateCamera } from './camera.js';
 import { player, initInput, updatePlayer, checkAreaTransition, updateTransition } from './player.js';
@@ -25,14 +25,11 @@ import { inventory } from './state.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, SMALL ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.getElementById('app').prepend(renderer.domElement);
 
-// A partly cloudy day in the park: soft blue sky, gentle distance haze
-// (not fog), drifting clouds — with the low-poly warmth of Phoebe
-// Bridgers' "Lost Boys" game/video
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa4cbe4);
 scene.fog = new THREE.Fog(0xbcd4de, 26, 62);
@@ -50,11 +47,8 @@ window.addEventListener('resize', () => {
 const sun = new THREE.DirectionalLight(0xffe9c8, 1.9);
 sun.position.set(10, 16, 6);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -20;
-sun.shadow.camera.right = 20;
-sun.shadow.camera.top = 20;
-sun.shadow.camera.bottom = -20;
+sun.shadow.mapSize.setScalar(SMALL ? 1024 : 2048); // phones get a lighter pass
+Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, far: 60 });
 scene.add(sun);
 scene.add(sun.target);
 const skyLight = new THREE.HemisphereLight(0xc4d8dc, 0x55704a, 1.0);
@@ -62,114 +56,58 @@ scene.add(skyLight);
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.02;
 
-// Puffy clouds drifting overhead
-const clouds = [];
-{
-  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xf7f9fa });
-  // Soft-edged shade patches instead of real shadow maps, which gave the
-  // clouds hard black outlines on the grass. Clipped to the play area.
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const ctx = c.getContext('2d');
-  const soft = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
-  soft.addColorStop(0, 'rgba(20, 40, 50, 0.2)');
-  soft.addColorStop(0.5, 'rgba(20, 40, 50, 0.12)');
-  soft.addColorStop(1, 'rgba(20, 40, 50, 0)');
-  ctx.fillStyle = soft;
-  ctx.fillRect(0, 0, 128, 128);
-  renderer.localClippingEnabled = true;
-  const cloudShadeMat = new THREE.MeshBasicMaterial({
-    map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false,
-    clippingPlanes: [
-      new THREE.Plane(new THREE.Vector3(1, 0, 0), HALF_W),
-      new THREE.Plane(new THREE.Vector3(-1, 0, 0), HALF_W),
-      new THREE.Plane(new THREE.Vector3(0, 0, 1), HALF_D),
-      new THREE.Plane(new THREE.Vector3(0, 0, -1), HALF_D)
-    ]
-  });
-  let seed = 13;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 7; i++) {
-    const cloud = new THREE.Group();
-    const puffs = 3 + Math.floor(rand() * 3);
-    for (let p = 0; p < puffs; p++) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(1.2 + rand() * 1.4, 8, 6), cloudMat);
-      puff.position.set(p * 1.6 - puffs * 0.8 + rand(), rand() * 0.5, (rand() - 0.5) * 1.5);
-      puff.scale.y = 0.55;
-      cloud.add(puff);
-    }
-    cloud.position.set(-30 + rand() * 60, 11 + rand() * 5, -28 + rand() * 34);
-    cloud.userData.speed = 0.12 + rand() * 0.18;
-    scene.add(cloud);
-    clouds.push(cloud);
-
-    const shade = new THREE.Mesh(new THREE.PlaneGeometry(13, 8), cloudShadeMat);
-    shade.rotation.x = -Math.PI / 2;
-    shade.position.set(0, 0.04, -9 + (i * 18) / 6);
-    shade.renderOrder = 1;
-    scene.add(shade);
-    cloud.userData.shade = shade;
-  }
-}
-
 // --- World -------------------------------------------------------------
 
-const areas = buildAllAreas(state);
-for (const area of Object.values(areas)) scene.add(area.group);
+const sky = buildSky();
+scene.add(sky.group);
 
-// Player
 const girl = buildHeroine();
 scene.add(girl);
-
-// Boy (meadow) — position tracked from state.boy so he can walk over
-// during the proposal sequence
 const boy = buildHero();
-areas.meadow.group.add(boy);
 setPose(boy, 'sit');
 
-const director = createDirector({ girl, boy, group: areas.meadow.group });
-
-// The redesigned meadow has relief; the other areas are still flat
-function groundAt(x, z) {
-  return state.currentArea === 'meadow' ? meadowHeight(x, z) : 0;
-}
-
-// NPC meshes, parented into their area groups at shared logical positions
 const npcMeshes = {};
-for (const [id, npc] of Object.entries(state.npcs)) {
-  const build = NPC_BUILDERS[id];
-  if (!build) continue;
-  const mesh = build();
-  mesh.position.set(toX(npc.x), npc.flies ? 1.6 : 0, toZ(npc.y));
-  areas[npc.area].group.add(mesh);
-  npcMeshes[id] = mesh;
+
+// Fetch an area, building it on first visit and moving its residents in
+const area = (id = state.currentArea) => getArea(id, (a) => {
+  scene.add(a.group);
+  if (id === 'meadow') a.group.add(boy);
+  for (const [npcId, npc] of Object.entries(state.npcs)) {
+    if (npc.area !== id || !NPC_BUILDERS[npcId]) continue;
+    const m = npcMeshes[npcId] = NPC_BUILDERS[npcId]();
+    const p = npcSpot(npcId, a.land);
+    m.position.set(p.x, p.y, p.z);
+    m.rotation.y = REST[npcId] ?? 0;
+    a.group.add(m);
+  }
+});
+
+// Which way everyone faces when left alone (radians, 0 = toward the camera)
+const REST = { hippie: 0.45, coffeeCart: 0, dog: 0.8, kid: 0.5, parent: -0.75, fisherman: 0.25, squirrel: 0.5, bird: 0.4 };
+
+// Where a character stands in the scene. The barista leans on his counter,
+// a little behind the spot you talk to him from.
+function npcSpot(id, land) {
+  const p = getNPCPosition(state.npcs[id]), x = toX(p.x), z = toZ(p.y);
+  if (id === 'coffeeCart') return { x, z: z - 0.1, y: land.walk(x, z) + 0.12 };
+  return { x, z, y: land.walk(x, z) };
 }
 
-const PARK_LIGHT = {
-  background: 0xa4cbe4, fog: [0xbcd4de, 26, 62],
-  sun: { color: 0xffe9c8, intensity: 1.9, dir: [10, 16, 6] },
-  sky: { sky: 0xc4d8dc, ground: 0x55704a, intensity: 1.0 }
-};
+const director = createDirector({ girl, boy, group: area('meadow').group, host: () => area().group });
+
+const groundAt = (x, z) => area().land.walk(x, z);
 const sunDir = new THREE.Vector3();
 
 function setActiveArea(areaId) {
-  for (const [id, area] of Object.entries(areas)) {
-    area.group.visible = id === areaId;
-  }
-  // Light, haze and sky per area
-  const golden = areaId === 'meadow';
-  const L = golden ? MEADOW_LIGHT : PARK_LIGHT;
+  const here = area(areaId);
+  for (const [, a] of builtAreas()) a.group.visible = a === here;
+  const L = areaId === 'woods' ? WOODLAND : GOLDEN;
   scene.background.set(L.background);
   scene.fog.color.set(L.fog[0]); scene.fog.near = L.fog[1]; scene.fog.far = L.fog[2];
   sun.color.set(L.sun.color); sun.intensity = L.sun.intensity;
   skyLight.color.set(L.sky.sky); skyLight.groundColor.set(L.sky.ground); skyLight.intensity = L.sky.intensity;
   sunDir.set(...L.sun.dir);
-  const reach = golden ? 15 : 20;
-  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
-  sun.shadow.camera.updateProjectionMatrix();
-  for (const c of clouds) c.visible = c.userData.shade.visible = !golden; // the meadow paints its own sky
 }
-
 setActiveArea(state.currentArea);
 
 // --- Proposal sequence (boy stops girl before she first leaves the meadow;
@@ -294,8 +232,6 @@ function updateHearts(dt) {
 
 // --- Per-frame world updates -------------------------------------------
 
-let gateOpenT = 0;
-
 function turn(obj, to, k) {
   let d = (to - obj.rotation.y) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -303,98 +239,10 @@ function turn(obj, to, k) {
   obj.rotation.y += d * Math.min(1, k);
 }
 
+const seen = {}; // last position per NPC, for walk speed
+
 function updateWorldVisuals(dt) {
-  const t = state.elapsed;
-
-  // Clouds drift east, wrapping around
-  for (const cloud of clouds) {
-    cloud.position.x += cloud.userData.speed * dt;
-    if (cloud.position.x > 34) cloud.position.x = -34;
-    cloud.userData.shade.position.x = cloud.position.x;
-  }
-
-  // Bird: flies a sine path until talked to, wings flap
-  const birdMesh = npcMeshes.bird;
-  if (birdMesh) {
-    const pos = getNPCPosition(state.npcs.bird);
-    const height = state.birdStopped ? 0.25 : 1.6 + Math.sin(t * 2.5) * 0.2;
-    birdMesh.position.set(toX(pos.x), height, toZ(pos.y));
-    // Robin faces its direction of flight (sine path along x); faces +z when landed
-    birdMesh.rotation.y = state.birdStopped ? 0 : (Math.cos(t * 1.2) > 0 ? Math.PI / 2 : -Math.PI / 2);
-    const flap = state.birdStopped ? 0.05 : Math.sin(t * 14) * 0.6;
-    const wingL = birdMesh.getObjectByName('wingL');
-    const wingR = birdMesh.getObjectByName('wingR');
-    if (wingL) wingL.rotation.z = 0.15 + flap;
-    if (wingR) wingR.rotation.z = -0.15 - flap;
-  }
-
-  // Squirrel darts to the acorn pile once the gate opens
-  const squirrelMesh = npcMeshes.squirrel;
-  if (squirrelMesh) {
-    const pos = getNPCPosition(state.npcs.squirrel);
-    const tx = toX(pos.x), tz = toZ(pos.y);
-    squirrelMesh.position.x += (tx - squirrelMesh.position.x) * Math.min(1, dt * 3);
-    squirrelMesh.position.z += (tz - squirrelMesh.position.z) * Math.min(1, dt * 3);
-    squirrelMesh.position.y = Math.abs(Math.sin(t * 8)) * 0.06;
-  }
-
-  // Dog tail wag, side to side (faster once it has its ball)
-  const dogMesh = npcMeshes.dog;
-  if (dogMesh) {
-    const tail = dogMesh.getObjectByName('tail');
-    const rate = state.npcs.dog.completed ? 18 : 6;
-    if (tail) tail.rotation.z = Math.sin(t * rate) * 0.45;
-  }
-
-  // Squirrel tail sways gently
-  if (squirrelMesh) {
-    const sqTail = squirrelMesh.getObjectByName('tail');
-    if (sqTail) sqTail.rotation.x = Math.sin(t * 2.2) * 0.12;
-  }
-
-  // Gate swings open
-  const gate = areas.gate_area.refs.gate;
-  if (state.gateUnlocked && gateOpenT < 1) {
-    gateOpenT = Math.min(1, gateOpenT + dt * 1.2);
-    gate.rotation.y = -gateOpenT * Math.PI * 0.55;
-  }
-
-  // Logs vanish when cleared
-  areas.gate_area.refs.logs.visible = !state.logsCleared;
-
-  // Birdseed disappears from the feeder when collected
-  areas.park.refs.birdseedMesh.visible = !state.worldItems.birdseed.collected;
-
-  // Doubloon leaf pile settles once looted
-  areas.woods.refs.doubloonsMesh.visible = !state.worldItems.doubloons.collected;
-
-  // Ladybug appears near the oak once you carry the Net
-  const ladybug = areas.meadow.refs.ladybug;
-  ladybug.visible = director.directing ? state.mode === MODE.ENDING : inventory.hasItem('Net') && !state.ladybug.found;
-  if (ladybug.userData.bug) ladybug.userData.bug.visible = !director.directing;
-  if (ladybug.visible) {
-    ladybug.children[1]?.userData.fly?.(false, t);
-  }
-
-  // Boathouse lake life: shimmering water, tumbling falls, drifting ducks,
-  // the turtle bobbing on its log
-  const bh = areas.boathouse.refs;
-  bh.water.material.opacity = 0.88 + Math.sin(t * 1.7) * 0.05;
-  for (let i = 0; i < bh.waterfallStreams.length; i++) {
-    const s = bh.waterfallStreams[i];
-    s.position.x = -0.6 + i * 0.55 + Math.sin(t * 6 + i * 2) * 0.05;
-    s.material.opacity = 0.7 + Math.sin(t * 9 + i) * 0.2;
-  }
-  bh.splash.scale.setScalar(1 + Math.sin(t * 5) * 0.12);
-  for (const duck of bh.ducks) {
-    const p = duck.userData.phase;
-    duck.position.x = toX(180 + Math.sin(t * 0.12 + p) * 90);
-    duck.position.z = toZ(360 + Math.sin(t * 0.09 + p * 1.7) * 40);
-    duck.rotation.y = Math.cos(t * 0.12 + p) > 0 ? Math.PI / 2 : -Math.PI / 2;
-    duck.position.y = 0.06 + Math.sin(t * 2 + p) * 0.015;
-  }
-  bh.turtleLog.position.y = 0.02 + Math.sin(t * 1.3) * 0.03;
-  bh.turtleLog.rotation.z = Math.sin(t * 1.1) * 0.03;
+  const t = state.elapsed, here = area();
 
   // The couple. The director places them during cutscenes; otherwise they
   // follow their logical positions.
@@ -414,30 +262,81 @@ function updateWorldVisuals(dt) {
     girlTurn = Math.atan2(bx - gx, bz - gz);
     boyTurn = Math.atan2(gx - bx, gz - bz);
   }
+  const facing = npcMeshes[state.currentDialog?.id];
+  if (facing && !gCue) girlTurn = Math.atan2(facing.position.x - gx, facing.position.z - gz);
   turn(girl, gCue ? gCue.turn : girlTurn, gCue ? 1 : dt * 14);
   turn(boy, bCue ? bCue.turn : boyTurn, bCue ? 1 : dt * 10);
 
-  animate(girl, dt, player.moving && !posing && !gCue ? player.speed * WORLD_SCALE * 0.62 : 0);
+  animate(girl, dt, player.moving && !posing && !gCue && !isDialogOpen() && !director.glimpsing ? player.speed * WORLD_SCALE * 0.62 : 0);
   if (state.currentArea === 'meadow') animate(boy, dt, posing && boySpeed < 30 ? boySpeed : 0);
   girl.userData.rig.ring.visible = state.proposalDone || state.proposalDialogStep === 5;
 
   // Sun and its shadow window travel with the action
-  sun.target.position.set(state.currentArea === 'meadow' ? gx : 0, 0, state.currentArea === 'meadow' ? gz - 4 : 0);
-  sun.position.copy(sun.target.position).addScaledVector(sunDir, state.currentArea === 'meadow' ? 2 : 1);
-  if (state.currentArea === 'meadow') areas.meadow.refs.update(t, dt, gx, gz);
-
-  // NPCs turn to face the player when close (little life without animation
-  // rigs) — except the bird (flight heading) and the coffee shack (a building)
-  for (const [id, npc] of Object.entries(state.npcs)) {
-    if (npc.area !== state.currentArea || id === 'bird' || id === 'coffeeCart') continue;
-    const mesh = npcMeshes[id];
-    if (!mesh) continue;
-    const pos = getNPCPosition(npc);
-    const dist = Math.hypot(player.x - pos.x, player.y - pos.y);
-    if (dist < 90) {
-      mesh.rotation.y = Math.atan2(toX(player.x) - mesh.position.x, toZ(player.y) - mesh.position.z);
-    }
+  sun.target.position.set(gx, 0, gz - 4);
+  sun.position.copy(sun.target.position).addScaledVector(sunDir, 2);
+  wind.value = t;
+  playerPos.value.set(gx, girl.position.y + 0.8, gz);
+  for (const c of sky.clouds) {
+    c.position.x += c.userData.v * dt;
+    if (c.position.x > 115) c.position.x = -115;
   }
+  here.refs.update(t, dt);
+
+  if (state.currentArea === 'meadow') {
+    // The ladybug waits by the oak once she carries the net
+    const ladybug = here.refs.ladybug;
+    ladybug.visible = director.directing ? state.mode === MODE.ENDING : inventory.hasItem('Net') && !state.ladybug.found;
+    ladybug.userData.bug.visible = !director.directing;
+    ladybug.userData.bug.userData.fly(false, t);
+  }
+
+  for (const [id, npc] of Object.entries(state.npcs)) {
+    const m = npcMeshes[id];
+    if (npc.area !== state.currentArea || !m) continue;
+    const spot = npcSpot(id, here.land), talking = state.currentDialog === npc;
+    const stopped = state.birdStopped;
+    if (id === 'bird') {
+      const y = stopped ? spot.y : spot.y + 1.9 + Math.sin(t * 2.5) * 0.2;
+      m.position.set(spot.x, m.position.y + (y - m.position.y) * Math.min(1, dt * 5), spot.z);
+      if (!stopped) turn(m, Math.cos(t * 1.2) > 0 ? Math.PI / 2 : -Math.PI / 2, dt * 8);
+    } else {
+      // runners (squirrel to the acorns, kid to you) cover ground at a set pace
+      const dx = spot.x - m.position.x, dz = spot.z - m.position.z, d = Math.hypot(dx, dz), step = Math.min(d, (id === 'kid' ? 5.5 : 4.5) * dt);
+      if (d > 0.01) { m.position.x += dx / d * step; m.position.z += dz / d * step; }
+      m.position.y = id === 'coffeeCart' ? spot.y : here.land.walk(m.position.x, m.position.z);
+      seen[id] = d > 0.05 ? (id === 'kid' ? 5.5 : 4.5) : 0;
+      if (seen[id]) turn(m, Math.atan2(dx, dz), dt * 12);
+    }
+    // look up when she comes close, otherwise carry on with their day
+    const px = gx - m.position.x, pz = gz - m.position.z, near = Math.hypot(px, pz) < 3.4;
+    if (!seen[id] && (id !== 'bird' || stopped)) {
+      let to = near || talking ? Math.atan2(px, pz) : REST[id] ?? 0;
+      if (id === 'coffeeCart') to = Math.max(-0.5, Math.min(0.5, to));
+      if ((id === 'hippie' || id === 'fisherman') && !talking) to = REST[id]; // busy sketching, busy fishing
+      turn(m, to, dt * 7);
+    }
+    updateNPC(id, m, dt, { t, speed: seen[id] ?? 0, talking, happy: npc.completed, stopped });
+    if (id === 'fisherman') updateLine(m, here.land, talking);
+  }
+}
+
+// Fishing line: hangs from the rod tip to a bobber on the lake
+let line = null;
+function updateLine(m, land, talking) {
+  if (!line) {
+    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9 * 3), 3));
+    line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xfff8e4, transparent: true, opacity: 0.75 }));
+    line.frustumCulled = false;
+    line.userData.bob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 7), new THREE.MeshLambertMaterial({ color: 0xe0452e }));
+    area('boathouse').group.add(line, line.userData.bob);
+  }
+  const tip = m.userData.rig.rodTip.getWorldPosition(new THREE.Vector3()), bob = line.userData.bob, p = line.geometry.attributes.position;
+  bob.position.set(toX(446) + 0.6, -0.17 + Math.sin(state.elapsed * 2.1) * 0.02, toZ(318));
+  for (let i = 0; i < 9; i++) {
+    const k = i / 8;
+    p.setXYZ(i, tip.x + (bob.position.x - tip.x) * k, tip.y + (bob.position.y - tip.y) * k - Math.sin(k * Math.PI) * (talking ? 0.5 : 0.25), tip.z + (bob.position.z - tip.z) * k);
+  }
+  p.needsUpdate = true;
 }
 
 // --- Cutscenes (intro / ending / credits) --------------------------------
@@ -628,7 +527,7 @@ if (hasSave()) {
 
 // Dev/debug hook (also handy in the browser console)
 window.__LBQ3D = {
-  state, player, setActiveArea, director, renderer,
+  state, player, setActiveArea, director, renderer, area,
   // logical position -> screen pixels (used by the touch tests)
   project(x, y) {
     const v = new THREE.Vector3(toX(x), groundAt(toX(x), toZ(y)) + 0.3, toZ(y)).project(camera);
@@ -645,6 +544,8 @@ function loop() {
 
   const inTransition = updateTransition(dt, (newArea, oldArea) => {
     setActiveArea(newArea);
+    state.kidAt = null;
+    for (const id in seen) seen[id] = 0;
     if (oldArea === 'meadow') {
       // Boy returns to his resting spot by the oak
       state.boy.x = 290;
@@ -656,8 +557,9 @@ function loop() {
   let showPrompt = false;
   if (state.mode === MODE.PLAYING && !inTransition) {
     const proposalActive = updateProposal(dt);
-    if (!proposalActive && !isDialogOpen()) {
-      const moved = updatePlayer(dt, areas[state.currentArea].obstacles);
+    if (director.glimpsing) player.moving = false;
+    else if (!proposalActive && !isDialogOpen()) {
+      const moved = updatePlayer(dt, area());
       if (moved === 'arrived-interact') triggerInteraction();
 
       // The boy stops her before she can first leave the meadow
@@ -676,10 +578,26 @@ function loop() {
 
   updateHearts(dt);
   updateWorldVisuals(dt);
-  // Pull in close for a chat in the meadow
-  if (state.currentArea === 'meadow' && !director.directing && state.proposalPhase < 0) {
-    if (state.currentDialog?.speaker === 'boy') director.talk(boy.position.x, boy.position.z);
-    else director.endTalk();
+  // Pull in close for a chat
+  if (!director.directing && !director.glimpsing && state.proposalPhase < 0) {
+    const d = state.currentDialog, id = d?.id, m = npcMeshes[id], land = area().land;
+    if (d?.speaker === 'boy') director.talk(boy.position.x, boy.position.z, land);
+    else if (m) {
+      const [eye, dist] = { dog: [0.6, 4.5], squirrel: [0.55, 3.4], bird: [0.6, 3.6], hippie: [0.62, 3.9], kid: [0.62, 4.1], parent: [0.72, 4.4], fisherman: [0.74, 4.6] }[id] ?? [0.72, 4.3];
+      // three-quarter view into the coffee window
+      if (id === 'coffeeCart') director.talk(m.position.x, m.position.z, land, { eye: 0.95, dist: 3.9, side: [0.62, 0.78] });
+      else director.talk(m.position.x, m.position.z, land, { eye, dist });
+      // the kid comes tearing over when the parent's line is interrupted
+      if (id === 'parent' && state.dialogIndex >= 2 && state.dialogPhase === 'main' && !d.completed && !state.kidAt) {
+        const side = player.x > state.npcs.parent.x ? 1 : -1;
+        state.kidAt = { x: (player.x + state.npcs.parent.x) / 2 - side * 2, y: Math.max(player.y, state.npcs.parent.y) + 18 };
+      }
+    } else director.endTalk();
+  }
+  if (state.currentArea === 'woods' && !state.woodsSeen && !inTransition && state.mode === MODE.PLAYING) {
+    state.woodsSeen = true;
+    director.glimpse(area().land);
+    saveGame();
   }
   director.update(dt);
   document.body.classList.toggle('in-scene', !!director.shot);
@@ -691,7 +609,7 @@ function loop() {
       look: new THREE.Vector3(b.x + (g.x - b.x) * 0.25, b.y + 0.9, b.z), fov: 42, ease: 5
     });
   }
-  updateCamera(camera, dt, state.currentArea, groundAt(toX(player.x), toZ(player.y)), director.shot);
+  updateCamera(camera, dt, state.currentArea, area().land, director.shot);
   renderer.render(scene, camera);
 }
 
