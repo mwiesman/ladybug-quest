@@ -164,7 +164,7 @@ const toPortrait = (model) => {
   const rig = model.userData.rig, done = new Map();
   model.traverse((o) => {
     if (!o.isMesh) return;
-    if (o.material.transparent) { o.visible = false; return; }
+    if (o.material.transparent || o.material.isShaderMaterial) { o.visible = false; return; }
     if (!done.has(o.material)) done.set(o.material, flatten(o.material));
     o.material = done.get(o.material); o.frustumCulled = false;
   });

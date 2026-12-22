@@ -428,6 +428,56 @@ export function faces(skin, iris, brow, style) {
   return { paint: { skin, iris, brow, style }, ...Object.fromEntries(['open', 'blink', 'happy', 'wide'].map((m) => [m, faceTexture(skin, iris, brow, style, m)])) };
 }
 
+// The ring: a brilliant-cut stone in the 8-bit game's icy blue, a size or two
+// bigger than strictly tasteful. Facets flash as it turns, and it twinkles.
+function buildRing() {
+  const ring = new THREE.Group();
+  const gold = new THREE.MeshLambertMaterial({ color: 0xf2c84b, emissive: 0x6b4a08 });
+  ring.add(new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0048, 8, 20), gold));
+  const cut = new THREE.LatheGeometry([[0, 0], [0.031, 0.026], [0.031, 0.029], [0.019, 0.041], [0, 0.041]].map(([x, y]) => new THREE.Vector2(x, y)), 8);
+  const time = { value: 0 };
+  const gem = new THREE.Mesh(cut, new THREE.ShaderMaterial({
+    uniforms: { time },
+    vertexShader: 'varying vec3 vP; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }',
+    fragmentShader: `uniform float time; varying vec3 vP;
+      void main() {
+        vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));      // one flat normal per facet
+        vec3 r = reflect(normalize(vP), n);
+        float glint = 0.5 + 0.5 * sin(dot(r, vec3(9.0, 13.0, 7.0)) + time * 1.6);
+        vec3 c = mix(vec3(0.16, 0.48, 0.86), vec3(0.62, 0.88, 1.0), smoothstep(0.1, 0.6, glint));
+        c = mix(c, vec3(1.0), smoothstep(0.72, 0.9, glint));
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`
+  }));
+  gem.position.y = 0.017;
+  for (let i = 0; i < 4; i++) { // claws
+    const claw = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0028, 0.034, 5).translate(0, 0.017, 0), gold), arm = new THREE.Group();
+    claw.rotation.z = -0.86; claw.position.y = 0.016;
+    arm.add(claw); arm.rotation.y = Math.PI / 8 + i * Math.PI / 2; ring.add(arm);
+  }
+  // four-point stars that flare in turn, sized to read from across the meadow
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(32, 0);
+  x.quadraticCurveTo(33.5, 30.5, 64, 32); x.quadraticCurveTo(33.5, 33.5, 32, 64); x.quadraticCurveTo(30.5, 33.5, 0, 32); x.quadraticCurveTo(30.5, 30.5, 32, 0); x.fill();
+  const map = new THREE.CanvasTexture(c), eye = new THREE.Vector3(), at = new THREE.Vector3();
+  const stars = [[0.012, 0.062, 0.012, 0], [-0.026, 0.05, 0.008, 1.3], [0.024, 0.048, -0.016, 2.1]].map(([px, py, pz, offset]) => {
+    const star = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    star.position.set(px, py, pz); star.scale.setScalar(0.001); star.userData.offset = offset;
+    ring.add(star); return star;
+  });
+  gem.onBeforeRender = (renderer, scene, camera) => {
+    time.value = performance.now() / 1000;
+    const far = eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(at.setFromMatrixPosition(gem.matrixWorld));
+    for (const star of stars) {
+      const t = ((time.value + star.userData.offset) % 2.6) / 0.7, flare = t < 1 ? Math.sin(t * Math.PI) : 0;
+      star.scale.setScalar(0.001 + flare * (0.05 + 0.022 * far)); star.material.rotation = t * 0.35;
+    }
+  };
+  ring.add(gem);
+  return ring;
+}
+
 // The lead's build: round and storybook, with a grown woman's figure
 const F = { bust: 0.36, waist: 0.9, hip: 1.03, head: 1.12, scale: 0.98 };
 
@@ -518,13 +568,10 @@ export function buildHeroine() {
   }
 
   // The ring (hidden until she says yes)
-  const ring = new THREE.Group();
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.0045, 6, 12), new THREE.MeshLambertMaterial({ color: 0xf2c84b, emissive: 0x6b4a08 }));
-  band.rotation.x = Math.PI / 2;
-  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.015), new THREE.MeshBasicMaterial({ color: 0xf4fdff }));
-  gem.position.set(0.024, 0, 0);
-  ring.add(band, gem);
-  ring.position.set(0.008, -0.105, 0.012);
+  const ring = buildRing();
+  ring.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis( // round the finger, stone outward
+    new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)));
+  ring.position.set(0.012, -0.105, 0.012);
   ring.visible = false;
   rig.bones.handL.add(ring);
   rig.ring = ring;
@@ -613,11 +660,9 @@ export function buildHero() {
   box.add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.045, 0.08), velvet));
   const lid = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.03, 0.08).translate(0, 0.015, 0.04), velvet);
   lid.position.set(0, 0.024, -0.04); lid.rotation.x = -1.75;
-  const gold = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.005, 6, 12), new THREE.MeshLambertMaterial({ color: 0xf2c84b, emissive: 0x6b4a08 }));
-  gold.position.y = 0.036;
-  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.015), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  gem.position.y = 0.06;
-  box.add(lid, gold, gem);
+  const ring = buildRing();
+  ring.position.y = 0.032;
+  box.add(lid, ring);
   box.visible = false;
   box.position.set(0, -0.12, 0.06);
   box.rotation.x = Math.PI / 2 + 0.1;
