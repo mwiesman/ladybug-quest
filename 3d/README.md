@@ -102,6 +102,13 @@ out of the service window. To iterate on the models, open
 **`/3d/lineup.html`** — a slow-turntable lineup of the whole cast
 (add `?focus=Name` for a close-up of one model).
 
+## The first version (`/3d/v1/`)
+
+`v1/` is the first complete 3D version, frozen and still playable, to show how
+the game developed. Finishing the current game unlocks a link to it; the address
+also works directly. It has its own save, and reads the same `src/data/` story
+files, so keep the shape of those files stable. Otherwise leave it alone.
+
 ## The look
 
 Chunky nearest-filtered pixel textures, late-afternoon light, wind-blown grass

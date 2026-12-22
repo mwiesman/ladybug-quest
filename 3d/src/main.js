@@ -371,7 +371,23 @@ function advanceCutscene() {
   setTimeout(() => setCutsceneText(beat.text, true), 60);
 }
 
+// Finishing the game unlocks the first 3D version (/3d/v1/). The link then
+// stays on the opening and "welcome back" screens too.
+const FINISHED_KEY = 'ladybug-quest-3d-finished';
+const firstVersionEl = document.getElementById('firstVersion');
+firstVersionEl.addEventListener('click', (e) => e.stopPropagation());
+
+function hasFinished() {
+  try { return localStorage.getItem(FINISHED_KEY) === '1'; } catch (e) { return false; }
+}
+function showFirstVersionLink(visible, lead = 'Bonus') {
+  document.getElementById('firstVersionLead').textContent = lead;
+  firstVersionEl.classList.toggle('visible', visible);
+}
+
 function showCredits() {
+  try { localStorage.setItem(FINISHED_KEY, '1'); } catch (e) { /* private window: unlocked for this visit only */ }
+  showFirstVersionLink(true, 'Unlocked');
   state.mode = MODE.CREDITS;
   state.ladybug.found = true;
   deleteSave(); // the story is over: "play again" starts from the beginning
@@ -434,6 +450,7 @@ function triggerInteraction() {
 }
 
 window.addEventListener('keydown', (e) => {
+  if (e.target === firstVersionEl && e.code === 'Enter') return; // follow the link
   if (e.code === 'Space' || e.code === 'Enter') {
     e.preventDefault();
     handleAction();
@@ -480,7 +497,9 @@ let showingSavePrompt = false;
 
 function startNewGame() {
   playMusic('cutscene');
+  showFirstVersionLink(hasFinished());
   startCutscene(INTRO_CUTSCENE, () => {
+    showFirstVersionLink(false);
     state.mode = MODE.PLAYING;
     showAreaLabel(state.currentArea);
     playMusic(state.currentArea);
@@ -499,6 +518,7 @@ document.getElementById('saveContinueBtn').addEventListener('click', (e) => {
   savePromptEl.classList.remove('active');
   cutsceneHintEl.style.display = '';
   showCutsceneOverlay(false);
+  showFirstVersionLink(false);
   state.mode = MODE.PLAYING;
   showAreaLabel(state.currentArea);
   playMusic(state.currentArea);
@@ -520,6 +540,7 @@ document.getElementById('saveNewBtn').addEventListener('click', (e) => {
 if (hasSave()) {
   showingSavePrompt = true;
   showCutsceneOverlay(true);
+  showFirstVersionLink(hasFinished());
   setCutsceneText('Welcome back.', true);
   savePromptEl.classList.add('active');
   cutsceneHintEl.style.display = 'none';

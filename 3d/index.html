@@ -113,6 +113,15 @@
     #inventory { transition: opacity 0.3s; }
     body.in-scene #inventory, body.in-scene #controlsHint, body.in-scene #areaLabel { opacity: 0; }
     body.in-cutscene #inventory, body.in-cutscene #controlsHint, body.in-cutscene #areaLabel { opacity: 0; }
+    /* Unlocked by finishing the game */
+    #firstVersion {
+      display: none; pointer-events: auto; position: absolute; z-index: 2; top: calc(8vh + 16px); right: 16px;
+      padding: 9px 16px; border-radius: 10px; font-size: 14px; line-height: 1.4; text-align: left;
+      color: #ffe9c4; text-decoration: none; background: rgba(13, 10, 8, 0.72); border: 1px solid rgba(255, 233, 196, 0.5);
+    }
+    #firstVersion.visible { display: block; }
+    #firstVersion b { display: block; color: #fff; }
+    #firstVersion:hover, #firstVersion:focus-visible { background: rgba(92, 40, 30, 0.95); }
     #savePrompt { display: none; margin-top: 30px; gap: 14px; }
     #savePrompt.active { display: flex; }
     #savePrompt button {
@@ -165,6 +174,7 @@
         <button id="saveContinueBtn">Continue</button>
         <button id="saveNewBtn">New Game</button>
       </div>
+      <a id="firstVersion" href="./v1/"><b>🐞 <span id="firstVersionLead">Unlocked</span></b>Play the first 3D version →</a>
       <div id="cutsceneHint">SPACE / click to continue</div>
     </div>
   </div>

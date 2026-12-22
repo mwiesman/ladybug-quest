@@ -633,9 +633,10 @@ export function buildHero() {
 const P = {
   stand: { armL: [0, 0, 0.02], armR: [0, 0, -0.02], foreL: [-0.18, 0, 0], foreR: [-0.18, 0, 0] },
   sit: {
-    drop: 0.56, spine: [-0.16, 0, 0], chest: [0.05, 0, 0], neck: [0.12, 0, 0],
-    thighL: [-1.42, 0.16, 0.1], shinL: [0.62, 0, 0], thighR: [-1.55, -0.12, -0.1], shinR: [0.95, 0, 0],
-    armL: [0.62, 0, 0.34], armR: [0.62, 0, -0.34], foreL: [-0.05, 0, 0], foreR: [-0.05, 0, 0]
+    // one leg stretched out, the other knee up with its foot flat
+    drop: 0.53, spine: [-0.16, 0, 0], chest: [0.05, 0, 0], neck: [0.12, 0, 0],
+    thighL: [-2.05, 0, 0.1], shinL: [1.05, 0, 0], footL: [1.0, 0, 0], thighR: [-1.56, 0, -0.16], shinR: [0.05, 0, 0], footR: [0.1, 0, 0],
+    armL: [0.5, 0, 0.26], armR: [0.5, 0, -0.26], foreL: [-0.05, 0, 0], foreR: [-0.05, 0, 0]
   },
   lie: { drop: 0, tilt: -Math.PI / 2, armL: [0.05, 0, 0.32], armR: [0.05, 0, -0.32], foreL: [-0.25, 0, 0], foreR: [-0.25, 0, 0], thighL: [-0.1, 0, 0.06], thighR: [-0.5, 0, -0.04], shinR: [0.85, 0, 0] },
   lieReachL: { drop: 0, tilt: -Math.PI / 2, armL: [-1.35, 0, 0.42], foreL: [-0.35, 0, 0], armR: [0.05, 0, -0.32], foreR: [-0.25, 0, 0], thighR: [-0.5, 0, -0.04], shinR: [0.85, 0, 0], neck: [0, 0.35, 0] },
@@ -652,12 +653,12 @@ const P = {
   // supporting cast
   sketch: { // cross-legged on the grass, book in the lap
     drop: 0.55, spine: [0.1, 0, 0], neck: [0.2, 0, 0],
-    thighL: [-1.5, 0, 0.75], shinL: [1.75, 0, -0.95], thighR: [-1.5, 0, -0.75], shinR: [1.9, 0, 0.95],
+    thighL: [-1.5, 0, 0.75], shinL: [0, 0, -1.9], thighR: [-1.5, 0, -0.75], shinR: [0, 0, 2.2],
     armL: [-0.55, 0, 0.12], foreL: [-1.0, 0, -0.5], armR: [-0.7, 0, -0.1], foreR: [-0.95, 0, 0.35]
   },
   sketchUp: { // looks up from the page to talk
     drop: 0.55, spine: [0.02, 0, 0], neck: [-0.12, 0, 0.06],
-    thighL: [-1.5, 0, 0.75], shinL: [1.75, 0, -0.95], thighR: [-1.5, 0, -0.75], shinR: [1.9, 0, 0.95],
+    thighL: [-1.5, 0, 0.75], shinL: [0, 0, -1.9], thighR: [-1.5, 0, -0.75], shinR: [0, 0, 2.2],
     armL: [-0.55, 0, 0.12], foreL: [-1.0, 0, -0.5], armR: [-0.35, 0, -0.3], foreR: [-1.5, 0, -0.2]
   },
   cheer: { armL: [-0.15, 0, 2.55], foreL: [-0.15, 0, 0.2], armR: [-0.15, 0, -2.55], foreR: [-0.15, 0, -0.2], neck: [-0.12, 0, 0] },
@@ -667,6 +668,8 @@ const P = {
   netReady: { armR: [-0.85, 0, 0.1], foreR: [-0.55, 0, 0], armL: [-0.7, 0, -0.35], foreL: [-0.9, 0, 0], spine: [0.22, 0, 0], thighL: [-0.35, 0, 0], shinL: [0.35, 0, 0], thighR: [0.12, 0, 0], shinR: [0.25, 0, 0], drop: 0.035, neck: [-0.1, 0, 0] },
   netLow: { armR: [0.05, 0, -0.1], foreR: [-0.1, 0, 0], foreL: [-0.2, 0, 0], neck: [0.12, 0, 0] }
 };
+
+export const POSES = Object.keys(P);
 
 export function setPose(group, name, mood = null) {
   const rig = group.userData.rig;
