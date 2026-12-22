@@ -205,26 +205,41 @@ function makeHeartTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-function spawnHearts() {
-  const tex = makeHeartTexture();
+let heartTex = null, nextHeart = 0;
+
+function addHeart(spread = 1) {
+  heartTex ??= makeHeartTexture();
   const cx = (toX(player.x) + toX(state.boy.x)) / 2;
   const cz = (toZ(player.y) + toZ(state.boy.y)) / 2;
-  for (let i = 0; i < 9; i++) {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-    sprite.scale.setScalar(0.16 + Math.random() * 0.14);
-    sprite.position.set(cx + (Math.random() - 0.5) * 1.6, groundAt(cx, cz) + 1.2 + Math.random() * 0.4, cz + (Math.random() - 0.5) * 1.2);
-    scene.add(sprite);
-    hearts.push({ sprite, vy: 0.5 + Math.random() * 0.4, life: 2.5 + Math.random() });
-  }
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, opacity: 0 }));
+  sprite.scale.setScalar(0.16 + Math.random() * 0.14);
+  sprite.position.set(cx + (Math.random() - 0.5) * 1.6 * spread, groundAt(cx, cz) + 1.2 + Math.random() * 0.4, cz + (Math.random() - 0.5) * 1.2 * spread);
+  scene.add(sprite);
+  hearts.push({ sprite, area: state.currentArea, age: 0, vy: 0.5 + Math.random() * 0.4, life: 2.5 + Math.random() });
+}
+
+function spawnHearts() {
+  for (let i = 0; i < 9; i++) addHeart();
 }
 
 function updateHearts(dt) {
+  // Once engaged, standing close to him sets a few drifting up
+  const together = state.proposalDone && state.currentArea === 'meadow' &&
+    (state.mode === MODE.PLAYING || state.mode === MODE.DIALOG) &&
+    Math.hypot(player.x - state.boy.x, player.y - state.boy.y) < 55;
+  nextHeart = together ? nextHeart - dt : 0.2;
+  if (nextHeart <= 0) {
+    addHeart(0.7);
+    nextHeart = 0.45 + Math.random() * 0.4;
+  }
+
   for (let i = hearts.length - 1; i >= 0; i--) {
     const h = hearts[i];
     h.life -= dt;
+    h.age += dt;
     h.sprite.position.y += h.vy * dt;
-    h.sprite.material.opacity = Math.min(1, h.life);
-    if (h.life <= 0) {
+    h.sprite.material.opacity = Math.max(0, Math.min(1, h.life, h.age * 5));
+    if (h.life <= 0 || h.area !== state.currentArea) {
       scene.remove(h.sprite);
       h.sprite.material.dispose();
       hearts.splice(i, 1);
