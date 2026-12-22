@@ -6,7 +6,7 @@ import { state, inventory, MODE } from './state.js';
 import { showItemNotification } from './hud.js';
 import { playSFX } from '../../src/systems/audio.js';
 import { saveGame } from './save.js';
-import { initPortraits, renderPortrait } from './portrait.js';
+import { W, H, moodOf } from './portrait.js';
 
 const dialogBox = document.getElementById('dialogBox');
 const dialogText = document.getElementById('dialogText');
@@ -21,7 +21,15 @@ const NAMES = {
   coffeeCart: 'Coffee Shack', ladybug: 'Ladybug'
 };
 
-initPortraits(dialogPortrait);
+dialogPortrait.width = W;
+dialogPortrait.height = H;
+const portraitCtx = dialogPortrait.getContext('2d');
+let speakerId = 'girl';
+
+// Called every frame before the scene is drawn: keeps the speaker's portrait alive
+export function drawPortrait(portraits, dt) {
+  if (dialogBox.classList.contains('active')) portraits.paint(portraitCtx, speakerId, dt, moodOf(dialogText.textContent));
+}
 
 export function showDialog(npc) {
   if (!npc.isStatic) {
@@ -200,7 +208,7 @@ function resolveSpeaker(npc) {
 }
 
 function setPortrait(speaker) {
-  renderPortrait(speaker);
+  speakerId = speaker;
   dialogSpeaker.textContent = NAMES[speaker] ?? '';
 }
 

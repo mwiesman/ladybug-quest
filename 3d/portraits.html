@@ -8,22 +8,23 @@
            display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; }
     figure { margin: 0; text-align: center; color: #ccc; font-size: 13px; }
     canvas { width: 170px; height: 260px; border-radius: 10px;
-             border: 3px solid rgba(240,230,207,0.85); transform: rotate(-2deg);
+             border: 3px solid rgba(255,240,214,0.9); transform: rotate(-2deg);
              box-shadow: 0 10px 24px rgba(0,0,0,0.5); }
     figcaption { margin-top: 10px; }
   </style>
 </head>
 <body>
   <script type="module">
-    import { drawPortraitTo } from './src/portrait.js';
-    const cast = ['girl', 'boy', 'fisherman', 'hippie', 'kid', 'parent',
-                  'dog', 'squirrel', 'bird', 'coffeeCart', 'ladybug'];
-    for (const who of cast) {
-      const fig = document.createElement('figure');
-      const c = document.createElement('canvas');
-      c.width = 340; c.height = 520;
-      drawPortraitTo(c.getContext('2d'), who);
-      const cap = document.createElement('figcaption');
+    // ?mood=happy|wide|blink to review expressions
+    import * as THREE from 'three';
+    import { createPortraits, W, H } from './src/portrait.js';
+    const renderer = new THREE.WebGLRenderer();
+    renderer.setSize(W, H);
+    const portraits = createPortraits(renderer), mood = new URLSearchParams(location.search).get('mood');
+    for (const who of ['girl', 'boy', 'fisherman', 'hippie', 'kid', 'parent', 'dog', 'squirrel', 'bird', 'coffeeCart', 'ladybug']) {
+      const fig = document.createElement('figure'), c = document.createElement('canvas'), cap = document.createElement('figcaption');
+      c.width = W; c.height = H;
+      portraits.paint(c.getContext('2d'), who, 0.016, mood);
       cap.textContent = who;
       fig.append(c, cap);
       document.body.appendChild(fig);

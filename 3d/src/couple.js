@@ -425,20 +425,14 @@ export function assemble({ skinHex, parts, clothMap, cloth, face, hair, mask, sc
 }
 
 export function faces(skin, iris, brow, style) {
-  return Object.fromEntries(['open', 'blink', 'happy', 'wide'].map((m) => [m, faceTexture(skin, iris, brow, style, m)]));
+  return { paint: { skin, iris, brow, style }, ...Object.fromEntries(['open', 'blink', 'happy', 'wide'].map((m) => [m, faceTexture(skin, iris, brow, style, m)])) };
 }
 
-// Lead's silhouette, to choose between (/3d/?figure=a|b|c). An adult woman in
-// everyday proportions; `now` is the original straight-cut version.
-export const FIGURES = {
-  now: { bust: 0, waist: 1, hip: 1, head: 1.12, scale: 0.98 },
-  a: { bust: 0.15, waist: 0.94, hip: 1.04, head: 1.06, scale: 1.02 },
-  b: { bust: 0.27, waist: 0.88, hip: 1.08, head: 1.03, scale: 1.05 },
-  c: { bust: 0.36, waist: 0.84, hip: 1.13, head: 1.0, scale: 1.07 }
-};
+// The lead's build: round and storybook, with a grown woman's figure
+const F = { bust: 0.36, waist: 0.9, hip: 1.03, head: 1.12, scale: 0.98 };
 
-export function buildHeroine(figure = new URLSearchParams(location.search).get('figure') ?? 'now') {
-  const F = FIGURES[figure] ?? FIGURES.now, wst = F.waist, hp = F.hip;
+export function buildHeroine() {
+  const wst = F.waist, hp = F.hip;
   const skin = 0xf6c9a0, brown = 0x7d431d;
   const gingham = pixelTexture(8, 8, (ctx) => {
     ctx.fillStyle = '#fbf1e2'; ctx.fillRect(0, 0, 8, 8);

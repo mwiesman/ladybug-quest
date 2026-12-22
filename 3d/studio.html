@@ -15,7 +15,7 @@ const s = new THREE.Scene(); s.background = new THREE.Color(0xcbbf9f);
 const sun = new THREE.DirectionalLight(L.sun.color, L.sun.intensity); sun.position.set(...L.sun.dir); sun.castShadow = true; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
 s.add(sun, new THREE.HemisphereLight(L.sky.sky, L.sky.ground, L.sky.intensity));
 const f = new THREE.Mesh(new THREE.PlaneGeometry(20, 20).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x8fa35a })); f.receiveShadow = true; s.add(f);
-const make = { girl: () => buildHeroine(), girlA: () => buildHeroine('a'), girlB: () => buildHeroine('b'), girlC: () => buildHeroine('c'), boy: buildHero, bug: () => { const g = new THREE.Group(), b = buildBug(); b.scale.setScalar(3); g.add(b); return g; },
+const make = { girl: buildHeroine, boy: buildHero, bug: () => { const g = new THREE.Group(), b = buildBug(); b.scale.setScalar(3); g.add(b); return g; },
   duck: () => buildDuck(0), goose: () => buildDuck(2), turtle: buildTurtle, ...NPC_BUILDERS };
 const who = (q.get('who') ?? 'girl,boy').split(','), gap = num('gap', 1.1);
 const cast = who.map((id, i) => { const m = make[id](); m.position.x = (i - (who.length - 1) / 2) * gap; m.rotation.y = num('turn', 0); s.add(m); return [id, m]; });

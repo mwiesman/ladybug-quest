@@ -86,7 +86,7 @@ the ring, floating hearts, and every NPC congratulating you once afterward.
     director.js       staged scenes (intro, proposal, ending) and conversation framing
     camera.js         follow camera + directed shots
     lineup.js         cast viewer (/3d/lineup.html) — turntable of all models
-    portrait.js       hand-drawn 2D dialog portraits (review at /3d/portraits.html)
+    portrait.js       dialog portraits, painted live from the 3D models (review at /3d/portraits.html)
     save.js           localStorage save/load (own key, never collides with 2D)
     hud.js            HTML overlay helpers
 ```
@@ -111,7 +111,6 @@ pulls the camera in close.
 
 - `/3d/studio.html?pose=kneel&turn=0.9&zoom=4` (dev server only) views models
   in any pose from `P` in `couple.js`; add `&who=dog,squirrel`, `&walk=3.4` or `&mood=happy`
-- `/3d/?figure=a` (or `b`, `c`) tries the lead's alternative silhouettes, from `FIGURES` in `couple.js`
 - `/3d/?grass=5000` overrides the grass count (17000 on desktop, 7000 on touch)
 
 ## Audio & saves

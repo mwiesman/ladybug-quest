@@ -13,7 +13,8 @@ import { createDirector } from './director.js';
 import { updateCamera } from './camera.js';
 import { player, initInput, updatePlayer, checkAreaTransition, updateTransition } from './player.js';
 import { checkInteraction, checkNearInteractable, getNPCPosition } from './quest.js';
-import { advanceDialog, acceptTrade, declineTrade, isDialogOpen, showDialog, closeDialog, showProposalPrompt, hideProposalPrompt } from './dialog.js';
+import { advanceDialog, acceptTrade, declineTrade, isDialogOpen, showDialog, closeDialog, showProposalPrompt, hideProposalPrompt, drawPortrait } from './dialog.js';
+import { createPortraits } from './portrait.js';
 import { initTouch, isTouchDevice, clearTouchTarget } from './touch.js';
 import { initHUD, setInteractPrompt, toggleInventory, showAreaLabel, showCutsceneOverlay, setCutsceneText, updateInventoryDisplay, showItemNotification } from './hud.js';
 import { initAudio, playMusic, resumeAudioOnInteraction, toggleMute } from '../../src/systems/audio.js';
@@ -30,6 +31,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.getElementById('app').prepend(renderer.domElement);
 
+const portraits = createPortraits(renderer);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa4cbe4);
 scene.fog = new THREE.Fog(0xbcd4de, 26, 62);
@@ -610,6 +612,7 @@ function loop() {
     });
   }
   updateCamera(camera, dt, state.currentArea, area().land, director.shot);
+  drawPortrait(portraits, dt);
   renderer.render(scene, camera);
 }
 
